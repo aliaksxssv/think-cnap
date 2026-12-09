@@ -69,6 +69,15 @@ spec:
                 secretKeyRef:
                   name: {{ if .Values.secrets.existingSecret }}{{ .Values.secrets.existingSecret }}{{ else }}{{ include "think-cnap.fullname" . }}-secrets{{ end }}
                   key: jwtSecret
+            # First-run admin account (created only when no admin exists yet)
+            - name: ADMIN_EMAIL
+              value: {{ .Values.admin.email | default "admin@thinkcnap.local" | quote }}
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ if .Values.secrets.existingSecret }}{{ .Values.secrets.existingSecret }}{{ else }}{{ include "think-cnap.fullname" . }}-secrets{{ end }}
+                  key: adminPassword
+                  optional: true
             # Note: GOOGLE_CLIENT_ID is also injected into HTML files at runtime via inject-env.sh
             - name: APP_URL
               value: {{ .Values.appUrl | default "" | quote }}

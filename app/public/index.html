@@ -726,7 +726,6 @@
         <div style="display: none;">
             <input type="radio" id="tag-aws" class="tag-filter" name="platform" value="aws" checked>
             <input type="radio" id="tag-kubernetes" class="tag-filter" name="platform" value="kubernetes">
-            <input type="radio" id="tag-ai" class="tag-filter" name="platform" value="ai">
         </div>
       </nav>
 
@@ -787,12 +786,6 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"></path>
                 </svg>
                 <span>Kubernetes</span>
-              </div>
-              <div class="menu-item" onclick="selectMenuItem('maturity-ai')" data-menu="maturity-ai">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H7a2 2 0 00-2 2v2M9 3h6M15 3h2a2 2 0 012 2v2M3 9v6M21 9v6M9 21H7a2 2 0 01-2-2v-2m4 4h6m-6 0v-2m6 2h2a2 2 0 002-2v-2m-4 4v-2M9 9h6v6H9z"></path>
-                </svg>
-                <span>AI</span>
               </div>
             </div>
             
@@ -880,7 +873,6 @@ function selectMenuItem(menuId) {
   const menuMap = {
     'maturity-aws': { platform: 'aws', tab: 'dashboard' },
     'maturity-kubernetes': { platform: 'kubernetes', tab: 'dashboard' },
-    'maturity-ai': { platform: 'ai', tab: 'dashboard' },
     'attack-deployment': { platform: null, tab: 'attack-deployment' },
     'integrations-api-tokens': { platform: null, tab: 'integrations-api-tokens' }
   };
@@ -2869,8 +2861,6 @@ class SecurityDashboard {
       selectedPlatform = 'AWS';
     } else if (this.selectedTags.includes('kubernetes')) {
       selectedPlatform = 'Kubernetes';
-    } else if (this.selectedTags.includes('ai')) {
-      selectedPlatform = 'AI';
     }
     
     const headerElement = document.getElementById('selected-platform');
@@ -2882,16 +2872,13 @@ class SecurityDashboard {
   updateChartsDisplay() {
     const awsChart = document.getElementById('chart-aws');
     const kubernetesChart = document.getElementById('chart-kubernetes');
-    const aiChart = document.getElementById('chart-ai');
     
     const showAws = this.selectedTags.includes('aws');
     const showKubernetes = this.selectedTags.includes('kubernetes');
-    const showAi = this.selectedTags.includes('ai');
     
     // Show/hide charts based on selection
     awsChart.classList.toggle('hidden', !showAws);
     kubernetesChart.classList.toggle('hidden', !showKubernetes);
-    aiChart.classList.toggle('hidden', !showAi);
     
     // Update chart header
     this.updateChartHeader();
@@ -2910,13 +2897,6 @@ class SecurityDashboard {
           this.charts.kubernetes.resize();
         } catch (error) {
           console.warn('Failed to resize Kubernetes chart:', error);
-        }
-      }
-      if (this.charts.ai && showAi && this.charts.ai.canvas && this.charts.ai.canvas.parentNode) {
-        try {
-          this.charts.ai.resize();
-        } catch (error) {
-          console.warn('Failed to resize AI chart:', error);
         }
       }
     }, 100);
@@ -2973,7 +2953,6 @@ class SecurityDashboard {
       }
       // Clear the other charts
       this.clearChart('kubernetes');
-      this.clearChart('ai');
     } else if (this.selectedTags.includes('kubernetes')) {
       const filteredData = this.filterDomainsWithData(domains, ['kubernetes']);
       if (filteredData.domains.length > 0) {
@@ -2983,17 +2962,6 @@ class SecurityDashboard {
       }
       // Clear the other charts
       this.clearChart('aws');
-      this.clearChart('ai');
-    } else if (this.selectedTags.includes('ai')) {
-      const filteredData = this.filterDomainsWithData(domains, ['ai']);
-      if (filteredData.domains.length > 0) {
-        this.drawSingleChart('ai', filteredData.labels, filteredData.domains, ['ai']);
-      } else {
-        this.clearChart('ai');
-      }
-      // Clear the other charts
-      this.clearChart('aws');
-      this.clearChart('kubernetes');
     }
   }
 
@@ -3029,8 +2997,6 @@ class SecurityDashboard {
     this.clearChart('aws');
     // Clear Kubernetes chart
     this.clearChart('kubernetes');
-    // Clear AI chart
-    this.clearChart('ai');
     // Clear any other charts that might exist
     Object.keys(this.charts).forEach(tag => {
       this.clearChart(tag);
@@ -3052,12 +3018,6 @@ class SecurityDashboard {
     const k8sContainer = document.getElementById('radar-kubernetes')?.parentElement;
     if (k8sContainer) {
       k8sContainer.innerHTML = '<canvas id="radar-kubernetes" width="400" height="400"></canvas>';
-    }
-    
-    // Clear AI chart container - show empty chart canvas
-    const aiContainer = document.getElementById('radar-ai')?.parentElement;
-    if (aiContainer) {
-      aiContainer.innerHTML = '<canvas id="radar-ai" width="400" height="400"></canvas>';
     }
   }
 
@@ -3370,7 +3330,7 @@ class SecurityDashboard {
               <div class="flex-1 min-w-0">
                 <div class="relative ${hasComment ? 'comment-hover-container' : ''}">
                   <span class="text-sm text-gray-300 ${hasComment ? 'cursor-help' : ''}">${actionItem.measure || 'No measure specified'}</span>
-                  ${hasComment ? `<div class="comment-tooltip"><div class="whitespace-pre-wrap select-text">${commentText}</div></div>` : ''}
+                  ${hasComment ? `<div class="comment-tooltip"><div class="whitespace-pre-wrap select-text">${this.escapeHtml(commentText)}</div></div>` : ''}
                 </div>
 
                 ${this.createLinkedTtpLinks(actionItem.linked_ttps) ? `<div class="mt-2 text-xs">${this.createLinkedTtpLinks(actionItem.linked_ttps)}</div>` : ''}
@@ -3600,10 +3560,6 @@ class SecurityDashboard {
           <div id="chart-kubernetes" class="chart hidden">
             <canvas id="radar-kubernetes"></canvas>
             <div class="chart-legend" id="legend-kubernetes"></div>
-          </div>
-          <div id="chart-ai" class="chart hidden">
-            <canvas id="radar-ai"></canvas>
-            <div class="chart-legend" id="legend-ai"></div>
           </div>
         </div>
       </div>

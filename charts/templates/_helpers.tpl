@@ -47,3 +47,21 @@ Selector labels
 app.kubernetes.io/name: {{ include "think-cnap.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+
+{{/*
+Initial admin password: admin.password if set, otherwise the value already stored
+in the release Secret (so upgrades keep it), otherwise a new random one.
+*/}}
+{{- define "think-cnap.adminPassword" -}}
+{{- if .Values.admin.password -}}
+{{- .Values.admin.password -}}
+{{- else -}}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace (printf "%s-secrets" (include "think-cnap.fullname" .)) -}}
+{{- if and $secret $secret.data (hasKey $secret.data "adminPassword") -}}
+{{- index $secret.data "adminPassword" | b64dec -}}
+{{- else -}}
+{{- randAlphaNum 24 -}}
+{{- end -}}
+{{- end -}}
+{{- end }}

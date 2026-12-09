@@ -622,8 +622,6 @@ class ThinkCNAPAuth {
 
     async verifyEmail(token) {
         try {
-            console.log('Verifying email with token:', token);
-            
             const response = await fetch('/api/auth/verify-email', {
                 method: 'POST',
                 headers: {
@@ -635,8 +633,7 @@ class ThinkCNAPAuth {
             const data = await response.json();
             
             if (response.ok) {
-                await this.setUserSession(data.user, data.token);
-                this.onAuthStateChange('signed-in');
+                // Verification no longer signs the user in; they sign in with their password.
                 return { success: true, message: data.message };
             } else {
                 return { success: false, error: data.error };

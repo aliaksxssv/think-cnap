@@ -59,16 +59,16 @@
               <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
             </svg>
             <h2 class="text-xl font-semibold mb-2">Email Verified Successfully!</h2>
-            <p class="text-gray-300 mb-4">${result.message}</p>
+            <p class="text-gray-300 mb-4">Your email is confirmed. Sign in to continue.</p>
           </div>
-          <a href="/" class="inline-block px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded">
-            Access Dashboard
+          <a href="/?signin=true" class="inline-block px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded">
+            Sign In
           </a>
         `;
         
-        // Redirect to dashboard after 3 seconds
+        // Redirect to sign-in after 3 seconds
         setTimeout(() => {
-          window.location.href = '/';
+          window.location.href = '/?signin=true';
         }, 3000);
         
       } else {

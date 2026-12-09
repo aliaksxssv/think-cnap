@@ -1,3 +1,14 @@
+// Escape untrusted values before inserting them into HTML templates (innerHTML).
+function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * ThinkCNAP Mobile App
  * Swipeable chart interface for mobile devices
@@ -721,7 +732,6 @@ class MobileApp {
   updateSlideVisibility() {
     const awsSlide = document.getElementById('aws-slide');
     const kubernetesSlide = document.getElementById('kubernetes-slide');
-    const aiSlide = document.getElementById('ai-slide');
     
     // Show only the selected platform slide (radio button behavior)
     const selectedPlatform = this.selectedTags[0];
@@ -729,15 +739,9 @@ class MobileApp {
     if (selectedPlatform === 'aws') {
       awsSlide.style.display = 'flex';
       kubernetesSlide.style.display = 'none';
-      aiSlide.style.display = 'none';
     } else if (selectedPlatform === 'kubernetes') {
       awsSlide.style.display = 'none';
       kubernetesSlide.style.display = 'flex';
-      aiSlide.style.display = 'none';
-    } else if (selectedPlatform === 'ai') {
-      awsSlide.style.display = 'none';
-      kubernetesSlide.style.display = 'none';
-      aiSlide.style.display = 'flex';
     }
   }
 
@@ -1012,20 +1016,17 @@ class MobileApp {
     const selectedPlatform = this.selectedTags[0]; // Get the single selected platform
     
     if (selectedPlatform === 'aws') {
-      this.updateChartTitles('AWS', 'AWS', 'AI');
+      this.updateChartTitles('AWS', 'AWS');
       this.initializeChart('aws');
     } else if (selectedPlatform === 'kubernetes') {
-      this.updateChartTitles('Kubernetes', 'Kubernetes', 'AI');
+      this.updateChartTitles('Kubernetes', 'Kubernetes');
       this.initializeChart('kubernetes');
-    } else if (selectedPlatform === 'ai') {
-      this.updateChartTitles('AI', 'AI', 'AI');
-      this.initializeChart('ai');
     }
     
     console.log('✅ Mobile charts initialized');
   }
 
-  updateChartTitles(awsTitle, kubernetesTitle, aiTitle) {
+  updateChartTitles(awsTitle, kubernetesTitle) {
     // Update AWS chart title
     const awsTitleElement = document.querySelector('#aws-slide h3');
     if (awsTitleElement) {
@@ -1036,12 +1037,6 @@ class MobileApp {
     const kubernetesTitleElement = document.querySelector('#kubernetes-slide h3');
     if (kubernetesTitleElement) {
       kubernetesTitleElement.textContent = kubernetesTitle;
-    }
-    
-    // Update AI chart title
-    const aiTitleElement = document.querySelector('#ai-slide h3');
-    if (aiTitleElement) {
-      aiTitleElement.textContent = aiTitle;
     }
   }
 
@@ -1755,7 +1750,6 @@ class MobileApp {
   updateTagSelection() {
     const awsRadio = document.getElementById('tag-aws');
     const kubernetesRadio = document.getElementById('tag-kubernetes');
-    const aiRadio = document.getElementById('tag-ai');
     
     // Temporarily disable event listeners to prevent double chart initialization
     this.isInitializing = true;
@@ -1764,7 +1758,6 @@ class MobileApp {
     const selectedPlatform = this.selectedTags[0];
     if (awsRadio) awsRadio.checked = selectedPlatform === 'aws';
     if (kubernetesRadio) kubernetesRadio.checked = selectedPlatform === 'kubernetes';
-    if (aiRadio) aiRadio.checked = selectedPlatform === 'ai';
     
     this.updateSlideVisibility();
     
@@ -1820,7 +1813,6 @@ class MobileApp {
     // Tag selection
     document.getElementById('tag-aws')?.addEventListener('change', this.handleTagChange.bind(this));
     document.getElementById('tag-kubernetes')?.addEventListener('change', this.handleTagChange.bind(this));
-    document.getElementById('tag-ai')?.addEventListener('change', this.handleTagChange.bind(this));
     
     // Navigation
     document.getElementById('nav-dashboard')?.addEventListener('click', () => this.showView('dashboard'));
@@ -2322,8 +2314,8 @@ class MobileApp {
       return `
         <div class="bg-gray-800 rounded-lg p-3 cursor-pointer hover:bg-gray-700 transition-colors" 
              onclick="mobileApp.showControlsList('${domainId}')">
-          <h3 class="text-base font-semibold text-cyan-300 mb-1">${domain.name}</h3>
-          <p class="text-xs text-gray-400">${domain.description || ''}</p>
+          <h3 class="text-base font-semibold text-cyan-300 mb-1">${escapeHtml(domain.name)}</h3>
+          <p class="text-xs text-gray-400">${escapeHtml(domain.description || '')}</p>
           ${undefinedWarning}
         </div>
       `;
@@ -2582,7 +2574,7 @@ class MobileApp {
         <div class="bg-gray-800 rounded-lg p-3 cursor-pointer hover:bg-gray-700 transition-colors" 
              onclick="mobileApp.showMeasureDetail('${measureId}')">
           <div class="flex justify-between items-start mb-1">
-            <h3 class="text-base font-semibold text-cyan-300 flex-1">${measureName}</h3>
+            <h3 class="text-base font-semibold text-cyan-300 flex-1">${escapeHtml(measureName)}</h3>
           </div>
           <div class="text-xs text-gray-400 mb-1">
             ${measureId}
