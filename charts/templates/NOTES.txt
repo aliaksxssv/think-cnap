@@ -1,1 +1,17 @@
+ThinkCNAP has been deployed.
 
+1. Open the app:
+   kubectl port-forward svc/{{ include "think-cnap.fullname" . }} 8080:{{ .Values.service.port }} -n {{ .Release.Namespace }}
+   http://localhost:8080
+
+2. Sign in as the admin ({{ .Values.admin.email | default "admin@thinkcnap.local" }}).
+{{- if .Values.secrets.existingSecret }}
+   Password: the "adminPassword" key of Secret {{ .Values.secrets.existingSecret }}; if that key is
+   absent, the app generated one and printed it once in its log:
+   kubectl logs deploy/{{ include "think-cnap.fullname" . }} -c app -n {{ .Release.Namespace }} | grep '\[admin\]'
+{{- else }}
+   Password:
+   kubectl get secret {{ include "think-cnap.fullname" . }}-secrets -n {{ .Release.Namespace }} -o jsonpath='{.data.adminPassword}' | base64 -d; echo
+{{- end }}
+
+   The admin account is created only on first start. Change the password after signing in.

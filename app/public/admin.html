@@ -137,7 +137,6 @@
                             <option value="">All Tags</option>
                             <option value="aws">AWS</option>
                             <option value="kubernetes">Kubernetes</option>
-                            <option value="ai">AI</option>
                         </select>
                     </div>
                 </div>
@@ -177,6 +176,17 @@
     <!-- Scripts -->
     <script src="auth.js"></script>
     <script>
+        // Escape untrusted values before inserting them into HTML templates (innerHTML).
+        function esc(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         // Admin Panel JavaScript
         class AdminPanel {
             constructor() {
@@ -229,7 +239,7 @@
                             <button id="admin-user-dropdown-button" 
                                     class="flex items-center space-x-2 px-3 py-2 text-gray-300 hover:text-white hover:bg-gray-700 rounded-md transition duration-200"
                                     onclick="toggleAdminUserDropdown()">
-                                <span>${username}</span>
+                                <span>${esc(username)}</span>
                                 <svg class="w-4 h-4 transition-transform duration-200" id="admin-dropdown-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                                 </svg>
@@ -365,8 +375,8 @@
                             ${users.map(user => `
                                 <tr class="border-b border-gray-600">
                                     <td class="px-4 py-2">${user.id}</td>
-                                    <td class="px-4 py-2">${user.email}</td>
-                                    <td class="px-4 py-2">${user.name || '-'}</td>
+                                    <td class="px-4 py-2">${esc(user.email)}</td>
+                                    <td class="px-4 py-2">${esc(user.name || '-')}</td>
                                     <td class="px-4 py-2">
                                         <span class="px-2 py-1 rounded text-xs ${user.is_admin ? 'bg-red-600' : 'bg-gray-600'}">
                                             ${user.is_admin ? 'Yes' : 'No'}
@@ -408,7 +418,7 @@
                             ${domains.map(domain => `
                                 <tr class="border-b border-gray-600">
                                     <td class="px-4 py-2">${domain.id}</td>
-                                    <td class="px-4 py-2">${domain.name}</td>
+                                    <td class="px-4 py-2">${esc(domain.name)}</td>
                                     <td class="px-4 py-2">
                                         <button onclick="editDomain(${domain.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs mr-2">
                                             Edit
@@ -441,9 +451,9 @@
                             ${controls.map(control => `
                                 <tr class="border-b border-gray-600">
                                     <td class="px-4 py-2">${control.id}</td>
-                                    <td class="px-4 py-2">${control.code}</td>
-                                    <td class="px-4 py-2 max-w-xs truncate">${control.text}</td>
-                                    <td class="px-4 py-2">${control.domain_name}</td>
+                                    <td class="px-4 py-2">${esc(control.code)}</td>
+                                    <td class="px-4 py-2 max-w-xs truncate">${esc(control.text)}</td>
+                                    <td class="px-4 py-2">${esc(control.domain_name)}</td>
                                     <td class="px-4 py-2">
                                         <button onclick="editControl(${control.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs mr-2">
                                             Edit
@@ -476,11 +486,11 @@
                             ${measures.map(measure => `
                                 <tr class="border-b border-gray-600">
                                     <td class="px-4 py-2">${measure.id}</td>
-                                    <td class="px-4 py-2">${measure.measure_id}</td>
-                                    <td class="px-4 py-2 max-w-sm break-words">${measure.measure}</td>
+                                    <td class="px-4 py-2">${esc(measure.measure_id)}</td>
+                                    <td class="px-4 py-2 max-w-sm break-words">${esc(measure.measure)}</td>
                                     <td class="px-4 py-2">
                                         ${measure.linked_ttps && measure.linked_ttps.length > 0 
-                                            ? measure.linked_ttps.map(ttp => `<span class="inline-block bg-purple-600 text-white px-2 py-1 rounded text-xs mr-1 mb-1">${ttp.tactic}: ${ttp.technique}</span>`).join('')
+                                            ? measure.linked_ttps.map(ttp => `<span class="inline-block bg-purple-600 text-white px-2 py-1 rounded text-xs mr-1 mb-1">${esc(ttp.tactic)}: ${esc(ttp.technique)}</span>`).join('')
                                             : '<span class="text-gray-500 text-xs">No TTPs linked</span>'
                                         }
                                     </td>
@@ -531,7 +541,7 @@
                 if (domainFilter && this.allDomains) {
                     domainFilter.innerHTML = '<option value="">All Domains</option>' +
                         this.allDomains.map(domain => 
-                            `<option value="${domain.id}">${domain.name}</option>`
+                            `<option value="${domain.id}">${esc(domain.name)}</option>`
                         ).join('');
                     
                     // Restore saved domain filter
@@ -545,7 +555,7 @@
                 if (controlFilter && this.allControls) {
                     controlFilter.innerHTML = '<option value="">All Controls</option>' +
                         this.allControls.map(control => 
-                            `<option value="${control.id}">${control.code} - ${control.text}</option>`
+                            `<option value="${control.id}">${esc(control.code)} - ${esc(control.text)}</option>`
                         ).join('');
                 }
                 
@@ -567,7 +577,7 @@
                     
                     controlFilter.innerHTML = '<option value="">All Controls</option>' +
                         domainControls.map(control => 
-                            `<option value="${control.id}">${control.code} - ${control.text}</option>`
+                            `<option value="${control.id}">${esc(control.code)} - ${esc(control.text)}</option>`
                         ).join('');
                 }
                 
@@ -606,8 +616,8 @@
                             ${mitreList.map(mitre => `
                                 <tr class="border-b border-gray-600">
                                     <td class="px-4 py-2">${mitre.id}</td>
-                                    <td class="px-4 py-2">${mitre.tactic}</td>
-                                    <td class="px-4 py-2 max-w-xs truncate">${mitre.technique}</td>
+                                    <td class="px-4 py-2">${esc(mitre.tactic)}</td>
+                                    <td class="px-4 py-2 max-w-xs truncate">${esc(mitre.technique)}</td>
                                     <td class="px-4 py-2">
                                         <button onclick="manageExamples(${mitre.id})" class="bg-purple-600 hover:bg-purple-700 text-white px-2 py-1 rounded text-xs">
                                             ${mitre.example_count || 0} Examples
@@ -737,11 +747,11 @@
                 <form id="user-form" class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">Email</label>
-                        <input type="email" name="email" value="${user.email}" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                        <input type="email" name="email" value="${esc(user.email)}" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">Name</label>
-                        <input type="text" name="name" value="${user.name || ''}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                        <input type="text" name="name" value="${esc(user.name || '')}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                     </div>
                     <div class="flex items-center">
                         <input type="checkbox" name="is_admin" ${user.is_admin ? 'checked' : ''} class="mr-2">
@@ -794,7 +804,7 @@
                 <form id="domain-form" class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">Domain Name</label>
-                        <input type="text" name="name" value="${domain.name}" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                        <input type="text" name="name" value="${esc(domain.name)}" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                     </div>
                 </form>
             `, async () => {
@@ -816,7 +826,7 @@
         // Control CRUD operations
         async function showAddControlModal() {
             const domains = await apiCall('/domains');
-            const domainOptions = domains.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+            const domainOptions = domains.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
             
             showModal('Add Control', `
                 <form id="control-form" class="space-y-4">
@@ -859,18 +869,18 @@
             if (!control) return;
             
             const domainOptions = domains.map(d => 
-                `<option value="${d.id}" ${d.id === control.domain_id ? 'selected' : ''}>${d.name}</option>`
+                `<option value="${d.id}" ${d.id === control.domain_id ? 'selected' : ''}>${esc(d.name)}</option>`
             ).join('');
             
             showModal('Edit Control', `
                 <form id="control-form" class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">Control Code</label>
-                        <input type="text" name="code" value="${control.code}" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                        <input type="text" name="code" value="${esc(control.code)}" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">Control Text</label>
-                        <textarea name="text" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white h-24">${control.text}</textarea>
+                        <textarea name="text" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white h-24">${esc(control.text)}</textarea>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">Domain</label>
@@ -941,11 +951,11 @@
                     <div class="grid grid-cols-1 gap-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Tactic</label>
-                            <input type="text" name="tactic" required value="${mitre.tactic}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                            <input type="text" name="tactic" required value="${esc(mitre.tactic)}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Technique</label>
-                            <input type="text" name="technique" required value="${mitre.technique}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                            <input type="text" name="technique" required value="${esc(mitre.technique)}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                         </div>
                     </div>
                 </form>
@@ -986,7 +996,7 @@
             const mitre = await apiCall(`/mitre/${ttpId}`);
             const examples = await apiCall(`/mitre/${ttpId}/examples`);
             
-            showModal(`Manage Examples: ${mitre.technique}`, `
+            showModal(`Manage Examples: ${esc(mitre.technique)}`, `
                 <div class="mb-4">
                     <button onclick="addNewExample(${ttpId})" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg">
                         Add New Example
@@ -996,7 +1006,7 @@
                     ${examples.map(example => `
                         <div class="bg-gray-700 rounded-lg p-4 mb-4" data-example-id="${example.id}">
                             <div class="flex justify-between items-start mb-2">
-                                <h4 class="text-lg font-semibold text-green-400">${example.title}</h4>
+                                <h4 class="text-lg font-semibold text-green-400">${esc(example.title)}</h4>
                                 <div>
                                     <button onclick="editExample(${ttpId}, ${example.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs mr-2">
                                         Edit
@@ -1006,9 +1016,9 @@
                                     </button>
                                 </div>
                             </div>
-                            ${example.description ? `<p class="text-gray-300 mb-3">${example.description}</p>` : ''}
+                            ${example.description ? `<p class="text-gray-300 mb-3">${esc(example.description)}</p>` : ''}
                             <div class="text-yellow-400 p-4 rounded-lg font-mono text-sm whitespace-pre-wrap overflow-x-auto border border-gray-400 text-left h-auto min-h-fit flex flex-col justify-start">
-                                <code class="block text-left m-0">${example.code_block}</code>
+                                <code class="block text-left m-0">${esc(example.code_block)}</code>
                             </div>
                         </div>
                     `).join('')}
@@ -1056,15 +1066,15 @@
                     <div class="grid grid-cols-1 gap-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Title</label>
-                            <input type="text" name="title" required value="${example.title}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                            <input type="text" name="title" required value="${esc(example.title)}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Description</label>
-                            <textarea name="description" rows="2" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">${example.description || ''}</textarea>
+                            <textarea name="description" rows="2" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">${esc(example.description || '')}</textarea>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Code Block</label>
-                            <textarea name="code_block" rows="5" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white font-mono">${example.code_block}</textarea>
+                            <textarea name="code_block" rows="5" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white font-mono">${esc(example.code_block)}</textarea>
                         </div>
                     </div>
                 </form>
@@ -1127,7 +1137,6 @@
                                 <option value="">Select Tag</option>
                                 <option value="aws">AWS</option>
                                 <option value="kubernetes">Kubernetes</option>
-                                <option value="ai">AI</option>
                             </select>
                         </div>
                         <div>
@@ -1154,7 +1163,7 @@
                                 <option value="">Select Control</option>
                                 ${controls.map(control => {
                                     const domain = domains.find(d => d.id === control.domain_id);
-                                    return `<option value="${control.id}">${domain ? domain.name : 'Unknown'}: ${control.text}</option>`;
+                                    return `<option value="${control.id}">${domain ? esc(domain.name) : 'Unknown'}: ${esc(control.text)}</option>`;
                                 }).join('')}
                             </select>
                         </div>
@@ -1164,7 +1173,7 @@
                                 ${ttps.map(ttp => `
                                     <label class="flex items-center space-x-2 p-1 hover:bg-gray-600 rounded">
                                         <input type="checkbox" name="ttp_ids" value="${ttp.id}" class="text-purple-600">
-                                        <span class="text-sm text-white">${ttp.tactic}: ${ttp.technique}</span>
+                                        <span class="text-sm text-white">${esc(ttp.tactic)}: ${esc(ttp.technique)}</span>
                                     </label>
                                 `).join('')}
                             </div>
@@ -1209,15 +1218,15 @@
                     <div class="grid grid-cols-1 gap-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Measure ID</label>
-                            <input type="text" name="measure_id" required value="${measure.measure_id}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                            <input type="text" name="measure_id" required value="${esc(measure.measure_id)}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Measure</label>
-                            <textarea name="measure" rows="3" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">${measure.measure}</textarea>
+                            <textarea name="measure" rows="3" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">${esc(measure.measure)}</textarea>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Comment</label>
-                            <textarea name="comment" rows="2" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">${measure.comment || ''}</textarea>
+                            <textarea name="comment" rows="2" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">${esc(measure.comment || '')}</textarea>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Tags</label>
@@ -1225,7 +1234,6 @@
                                 <option value="">Select Tag</option>
                                 <option value="aws" ${measure.tags === 'aws' ? 'selected' : ''}>AWS</option>
                                 <option value="kubernetes" ${measure.tags === 'kubernetes' ? 'selected' : ''}>Kubernetes</option>
-                                <option value="ai" ${measure.tags === 'ai' ? 'selected' : ''}>AI</option>
                             </select>
                         </div>
                         <div>
@@ -1252,7 +1260,7 @@
                                 <option value="">Select Control</option>
                                 ${controls.map(control => {
                                     const domain = domains.find(d => d.id === control.domain_id);
-                                    return `<option value="${control.id}" ${control.id === measure.control_id ? 'selected' : ''}>${domain ? domain.name : 'Unknown'}: ${control.text}</option>`;
+                                    return `<option value="${control.id}" ${control.id === measure.control_id ? 'selected' : ''}>${domain ? esc(domain.name) : 'Unknown'}: ${esc(control.text)}</option>`;
                                 }).join('')}
                             </select>
                         </div>
@@ -1264,7 +1272,7 @@
                                     return `
                                         <label class="flex items-center space-x-2 p-1 hover:bg-gray-600 rounded">
                                             <input type="checkbox" name="ttp_ids" value="${ttp.id}" ${isChecked ? 'checked' : ''} class="text-purple-600">
-                                            <span class="text-sm text-white">${ttp.tactic}: ${ttp.technique}</span>
+                                            <span class="text-sm text-white">${esc(ttp.tactic)}: ${esc(ttp.technique)}</span>
                                         </label>
                                     `;
                                 }).join('')}
@@ -1350,13 +1358,13 @@
                 
                 controlFilter.innerHTML = '<option value="">All Controls</option>' +
                     domainControls.map(control => 
-                        `<option value="${control.id}">${control.code} - ${control.text}</option>`
+                        `<option value="${control.id}">${esc(control.code)} - ${esc(control.text)}</option>`
                     ).join('');
             } else {
                 // Show all controls when no domain is selected
                 controlFilter.innerHTML = '<option value="">All Controls</option>' +
                     window.adminPanel.allControls.map(control => 
-                        `<option value="${control.id}">${control.code} - ${control.text}</option>`
+                        `<option value="${control.id}">${esc(control.code)} - ${esc(control.text)}</option>`
                     ).join('');
             }
             

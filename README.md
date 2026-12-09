@@ -4,7 +4,7 @@ ThinkCNAP is a security maturity assessment and attack simulation platform for c
 
 ## Features
 
-- **Maturity assessment** for AWS, Kubernetes and AI workloads across 7 security domains, with Initial / Present / Desired scoring, impact and effort, and MITRE ATT&CK links
+- **Maturity assessment** for AWS and Kubernetes workloads across 7 security domains, with Initial / Present / Desired scoring, impact and effort, and MITRE ATT&CK links
 - **Attack Simulation**: Helm install guide, a `values.yaml` generator, and a Report view for results sent back by the attack simulation job
 - **Integrations API**: per-user API token for reading and updating AWS maturity data from scripts and agents
 - **Mobile app**: phones and tablets get a mobile-optimized PWA automatically
@@ -38,10 +38,16 @@ database:
   password: "your-secure-password-here"
 
 secrets:
-  # JWT secret for signing auth tokens (REQUIRED)
-  jwtSecret: "your-strong-jwt-secret"
+  # JWT secret for signing auth tokens (REQUIRED, at least 32 characters)
+  # Generate with: openssl rand -base64 48
+  jwtSecret: "<output of openssl rand -base64 48>"
   # Google OAuth Client ID (optional; empty disables Google Sign-In)
   googleClientId: ""
+
+# Initial admin account (optional; the password is generated when empty)
+admin:
+  email: "admin@thinkcnap.local"
+  password: ""
 ```
 
 #### Optional: email (verification and password reset)
@@ -88,6 +94,14 @@ helm upgrade my-think-cnap think-cnap/think-cnap -n think-cnap -f my-values.yaml
 
 Database migrations run automatically when the app container starts, so existing installs receive new tables and catalog updates (new measures, updated texts) without losing data. Catalog texts you edited in the admin area are not overwritten.
 
+### Upgrading to chart 0.3.0
+
+- **`secrets.jwtSecret` must be at least 32 characters.** The chart and the app refuse to start with a shorter one. Generate a new value with `openssl rand -base64 48`; all users are signed out once.
+- **The well-known default admin password (`thinkcnap`) is rotated.** On first start after the upgrade, any account still using it gets the new admin password (see [Admin Account](#admin-account)).
+- **AI measures are removed.** Migration `0004_remove_ai.sql` deletes AI measures together with their scores; the assessment now covers AWS and Kubernetes.
+- Passwords are now stored with salted PBKDF2. Existing passwords keep working and are upgraded on each user's next sign-in.
+- Email verification links no longer sign the user in; they confirm the address and the user signs in with their password.
+
 ## Attack Simulation Reports
 
 In **Attack Simulation → Settings**, generate a `values.yaml` for the [attack-simulation](https://github.com/aliaksxssv/attack-simulation) chart. It includes your API token (from **Integrations → API Token**) and `REPORT_API_URL`, which points at this instance's `/attack-simulation-report` endpoint. The URL must be reachable from the attack simulation job; when both run in the same cluster you can use the service address, e.g. `http://my-think-cnap.think-cnap.svc/attack-simulation-report`.
@@ -106,14 +120,20 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
   http://localhost:8080/api/integrations/update-measure
 ```
 
-## Default Admin Account
+## Admin Account
 
-On first database initialization, a default admin user is created:
+On first start the app creates an admin account (`admin.email`, default `admin@thinkcnap.local`). No password is built into the image:
 
-- Username: `admin@thinkcnap.local`
-- Password: `thinkcnap`
+- If `admin.password` is set, it is used.
+- Otherwise the chart generates a random password and stores it in the release Secret (kept across upgrades). Read it with:
 
-Change this after first login.
+  ```bash
+  kubectl get secret my-think-cnap-secrets -n think-cnap -o jsonpath='{.data.adminPassword}' | base64 -d; echo
+  ```
+
+- With `secrets.existingSecret`, add an `adminPassword` key to that Secret. Without it, the app generates a password and prints it once to its log (`kubectl logs <pod> -c app | grep '\[admin\]'`).
+
+The account is created only when no admin exists, so changing the value later does not change an existing password. Change it in the app after signing in.
 
 ## Architecture
 

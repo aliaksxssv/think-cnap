@@ -4,14 +4,15 @@ const crypto = require('crypto');
 const { Pool } = require('pg');
 const { runMigrations } = require('./migrate');
 const mailer = require('./mailer');
+const { hashPassword, verifyPassword, signJWT, verifyJWT, isValidEmail, ensureAdminUser } = require('./security');
 
 const app = express();
 const PORT = Number(process.env.PORT || 8080);
 const JWT_SECRET = process.env.JWT_SECRET;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-if (!JWT_SECRET) {
-  console.error('JWT_SECRET is required');
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  console.error('JWT_SECRET is required and must be at least 32 characters (e.g. `openssl rand -base64 48`)');
   process.exit(1);
 }
 
@@ -41,28 +42,12 @@ app.use((req, res, next) => {
   return next();
 });
 
-function base64UrlEncode(input) {
-  return Buffer.from(input)
-    .toString('base64')
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
-}
-
 function base64UrlDecode(input) {
   let base64 = input.replace(/-/g, '+').replace(/_/g, '/');
   while (base64.length % 4) {
     base64 += '=';
   }
   return Buffer.from(base64, 'base64').toString('utf8');
-}
-
-function decodeGoogleCredential(credential) {
-  const parts = credential.split('.');
-  if (parts.length < 2) {
-    throw new Error('Invalid credential');
-  }
-  return JSON.parse(base64UrlDecode(parts[1]));
 }
 
 let googleJwksCache = { keys: null, expiresAt: 0 };
@@ -168,49 +153,6 @@ async function verifyGoogleIdToken(token, clientId) {
   return payload;
 }
 
-async function hashPassword(password) {
-  return crypto.createHash('sha256').update(password).digest('hex');
-}
-
-async function generateJWT(payload, secret) {
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const now = Math.floor(Date.now() / 1000);
-  const jwtPayload = { ...payload, iat: now, exp: now + 24 * 60 * 60 };
-  const encodedHeader = base64UrlEncode(JSON.stringify(header));
-  const encodedPayload = base64UrlEncode(JSON.stringify(jwtPayload));
-  const data = `${encodedHeader}.${encodedPayload}`;
-  const signature = crypto.createHmac('sha256', secret).update(data).digest('base64');
-  const encodedSignature = signature.replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
-  return `${data}.${encodedSignature}`;
-}
-
-async function verifyJWT(token, secret) {
-  try {
-    const [encodedHeader, encodedPayload, encodedSignature] = token.split('.');
-    if (!encodedHeader || !encodedPayload || !encodedSignature) {
-      return null;
-    }
-    const data = `${encodedHeader}.${encodedPayload}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(data)
-      .digest('base64')
-      .replace(/=/g, '')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_');
-    if (expectedSignature !== encodedSignature) {
-      return null;
-    }
-    const payload = JSON.parse(base64UrlDecode(encodedPayload));
-    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
-      return null;
-    }
-    return payload;
-  } catch (error) {
-    return null;
-  }
-}
-
 function getJwtSecret() {
   return JWT_SECRET;
 }
@@ -227,16 +169,12 @@ function generateSlug(tactic, technique) {
   return `${tacticSlug}/${techniqueSlug}`;
 }
 
-function isValidEmail(value) {
-  return typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-}
-
 function isValidPassword(value) {
   return typeof value === 'string' && value.length >= 8;
 }
 
 function isValidTags(value) {
-  return ['aws', 'kubernetes', 'ai'].includes(value);
+  return ['aws', 'kubernetes'].includes(value);
 }
 
 function isValidImpactEffort(value) {
@@ -295,7 +233,7 @@ async function getAuthPayload(req, res) {
     return null;
   }
   const token = authHeader.substring(7);
-  const payload = await verifyJWT(token, getJwtSecret());
+  const payload = verifyJWT(token, getJwtSecret());
   if (!payload) {
     res.status(401).json({ error: 'Invalid token' });
     return null;
@@ -325,7 +263,7 @@ async function requireAuth(req, res, userId) {
     return null;
   }
   const token = authHeader.substring(7);
-  const payload = await verifyJWT(token, getJwtSecret());
+  const payload = verifyJWT(token, getJwtSecret());
   if (!payload || payload.id?.toString() !== userId.toString()) {
     res.status(403).json({ error: 'Unauthorized' });
     return null;
@@ -467,6 +405,10 @@ app.post('/api/auth/google', async (req, res) => {
     }
     const payload = await verifyGoogleIdToken(credential, clientId);
     const { email, name, sub: googleId } = payload;
+    // Only trust the address if Google verified it (tokeninfo returns the flag as a string)
+    if (payload.email_verified !== true && payload.email_verified !== 'true') {
+      return res.status(400).json({ error: 'Google account email is not verified' });
+    }
     if (!isValidEmail(email)) {
       return res.status(400).json({ error: 'Invalid Google account email' });
     }
@@ -504,7 +446,7 @@ app.post('/api/auth/google', async (req, res) => {
       is_admin: Boolean(user.is_admin)
     };
 
-    const token = await generateJWT(userObj, getJwtSecret());
+    const token = signJWT(userObj, getJwtSecret());
     return res.json({ success: true, token, user: userObj });
   } catch (error) {
     const message = String(error?.message || '');
@@ -563,7 +505,7 @@ app.post('/api/auth/signup', async (req, res) => {
       is_admin: Boolean(insert.rows[0].is_admin)
     };
 
-    const token = await generateJWT(userObj, getJwtSecret());
+    const token = signJWT(userObj, getJwtSecret());
     return res.json({ success: true, user: userObj, token });
   } catch (error) {
     return res.status(500).json({ error: 'Sign up failed', message: error.message });
@@ -585,9 +527,13 @@ app.post('/api/auth/signin', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const passwordHash = await hashPassword(password);
-    if (passwordHash !== user.password_hash) {
+    const { valid, needsRehash } = await verifyPassword(password, user.password_hash);
+    if (!valid) {
       return res.status(401).json({ error: 'Invalid credentials' });
+    }
+    // Upgrade legacy unsalted SHA-256 hashes to PBKDF2 on successful login
+    if (needsRehash) {
+      await pool.query('UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2', [await hashPassword(password), user.id]);
     }
 
     if (mailer.isEmailEnabled() && user.email_verified === false) {
@@ -606,7 +552,7 @@ app.post('/api/auth/signin', async (req, res) => {
       is_admin: Boolean(user.is_admin)
     };
 
-    const token = await generateJWT(userObj, getJwtSecret());
+    const token = signJWT(userObj, getJwtSecret());
     return res.json({ success: true, user: userObj, token });
   } catch (error) {
     return res.status(500).json({ error: 'Sign in failed', message: error.message });
@@ -620,7 +566,7 @@ app.post('/api/auth/verify', async (req, res) => {
       return res.status(401).json({ error: 'Invalid token' });
     }
     const token = authHeader.substring(7);
-    const payload = await verifyJWT(token, getJwtSecret());
+    const payload = verifyJWT(token, getJwtSecret());
     if (!payload) {
       return res.status(401).json({ error: 'Invalid token' });
     }
@@ -652,8 +598,8 @@ app.post('/api/auth/change-password', async (req, res) => {
       return res.status(400).json({ error: 'Password change is not available for this account' });
     }
 
-    const currentHash = await hashPassword(currentPassword);
-    if (currentHash !== user.password_hash) {
+    const { valid: currentValid } = await verifyPassword(currentPassword, user.password_hash);
+    if (!currentValid) {
       return res.status(401).json({ error: 'Current password is incorrect' });
     }
 
@@ -1605,20 +1551,12 @@ async function handleVerifyEmail(req, res, token) {
     );
     await pool.query('UPDATE email_verification_tokens SET used_at = now() WHERE id = $1', [record.id]);
 
-    const userObj = {
-      id: record.user_id,
-      email: record.email,
-      name: record.name,
-      isAnonymous: false,
-      email_verified: true,
-      is_admin: Boolean(record.is_admin)
-    };
-    const jwtToken = await generateJWT(userObj, getJwtSecret());
+    // Verification only confirms the address — the user signs in separately,
+    // so a leaked verification link never grants a session.
     return res.json({
       success: true,
-      message: 'Email verified successfully! You can now access your account.',
-      user: userObj,
-      token: jwtToken
+      message: 'Email verified successfully! You can now sign in.',
+      email: record.email
     });
   } catch (error) {
     return res.status(500).json({ error: 'Email verification failed', message: error.message });
@@ -2127,12 +2065,13 @@ app.get('*', (req, res) => {
 });
 
 runMigrations(pool)
+  .then(() => ensureAdminUser(pool))
   .then(() => {
     app.listen(PORT, () => {
       console.log(`ThinkCNAP app listening on port ${PORT}`);
     });
   })
   .catch(error => {
-    console.error('Database migration failed:', error);
+    console.error('Startup failed (migrations / admin bootstrap):', error);
     process.exit(1);
   });
