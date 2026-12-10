@@ -2,7 +2,7 @@
 --
 -- - Detection -> SEC04-BP04: SEC04-BP04-AWS-002 "Implement AWS Security Policies" and
 --   SEC04-BP04-AWS-003 "Implement IaC Security Scanner" are removed with their scores and
---   replaced by SEC04-BP04-AWS-004 "Catch IaC misconfigurations before deployment".
+--   replaced by SEC04-BP04-AWS-004 "Check IaC security from IDE to CI".
 -- - IAM -> SEC03-BP05: SCP / RCP / Declarative Policies move into SEC03-BP05-AWS-001.
 --
 -- Safe on fresh installs (no controls yet -> nothing inserted; seed data already current)
@@ -18,7 +18,7 @@ DELETE FROM action_items WHERE measure_id = 'SEC04-BP04-AWS-003' AND measure = '
 
 -- 2. New proactive IaC measure
 INSERT INTO action_items (control_id, measure_id, measure, comment, tags)
-SELECT id, 'SEC04-BP04-AWS-004', 'MITIGATION: Catch IaC misconfigurations before deployment', 'Check Terraform and other IaC for security misconfigurations before it is applied: in the IDE while writing code (Wiz Code, Snyk, Checkov extensions), in pull request checks, and in the CI pipeline in blocking mode (Trivy, Checkov, KICS). Scan the Terraform plan to cover modules.', 'aws'
+SELECT id, 'SEC04-BP04-AWS-004', 'MITIGATION: Check IaC security from IDE to CI', 'Block deployment of IaC with security misconfigurations. Check Terraform and other IaC in the IDE while writing code (Wiz Code, Snyk, Checkov extensions), in pull request checks, and in the CI pipeline in blocking mode (Trivy, Checkov, KICS). Scan the Terraform plan to cover modules.', 'aws'
 FROM security_controls WHERE code = 'SEC04-BP04'
 ON CONFLICT (measure_id) DO NOTHING;
 INSERT INTO scoring (measure_id, user_id, impact, effort, before_score, maturity_score, goal_score, is_default)
