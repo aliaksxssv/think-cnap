@@ -1,6 +1,6 @@
 # ThinkCNAP
 
-ThinkCNAP is a security maturity assessment and attack simulation platform for cloud and Kubernetes environments. It helps teams map controls and measures to MITRE techniques, capture current vs desired maturity, and track progress over time. The app provides a structured workflow to assess domains, controls, and measures with consistent scoring. It includes an admin area for managing the security model and data catalog. A built-in dashboard visualizes results to support planning and prioritization. This repository packages the app and database for straightforward Kubernetes deployment.
+ThinkCNAP is a security maturity assessment and attack simulation platform for AWS and Kubernetes. Teams score security measures mapped to MITRE ATT&CK, compare current and desired maturity, and plan improvements. This repository is the self-hosted edition: a Helm chart that runs the app and its PostgreSQL database in your own cluster.
 
 ## Features
 
