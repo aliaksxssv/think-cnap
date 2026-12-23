@@ -30,7 +30,13 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="auth.js?v=2.5" defer></script>
+  <link rel="stylesheet" href="/css/layers.css?v=2">
+  <script src="/js/layers.js?v=1"></script>
+  <script src="/js/section-header.js?v=1"></script>
+  <script src="/js/state-filter.js?v=2"></script>
+  <script src="/js/mitre-attack.js?v=1"></script>
+
+  <script src="auth.js?v=3" defer></script>
   
   <script>
     // Generate fixed values for radar chart logo (3/2/1 levels)
@@ -491,6 +497,37 @@
       margin-top: 1rem;
     }
     
+    /* 4C Radar: chart with the four layer cards in a column on the right */
+    #maturity-nav, #attack-nav, #integrations-nav, #knowledge-nav { margin-bottom: 1rem; }
+    .content-wrapper { margin-top: 0; }
+    .sidebar { height: calc(100vh - 150px) !important; min-height: 540px; }
+    #pane-dashboard { height: auto; overflow: visible; }
+    .content-area { container-type: inline-size; }
+    .overview { height: calc(100vh - 220px); min-height: 500px; display: flex; gap: 1.5rem; }
+    .overview .chart { flex: 1; width: auto; min-width: 0; height: 100%; min-height: 0; }
+    .overview-side { width: 236px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; }
+    .overview-layers { display: grid; gap: 14px; }
+    #knowledge-tabs > button { padding: 10px 11px; font-size: 0.875rem; }
+    @container (max-width: 1060px) { #knowledge-tabs > button { padding: 10px 5px; font-size: 0.8125rem; letter-spacing: -0.01em; } }
+    @container (max-width: 1140px) { #tabs { column-gap: 4px; } #tabs > button { margin-left: 0 !important; padding: 8px 12px; } }
+    @container (max-width: 1060px) { #tabs > button { padding: 8px 10px; font-size: 0.875rem; } }
+    @container (max-width: 860px) {
+      .overview { flex-direction: column-reverse; gap: 0.75rem; height: 700px; }
+      .overview-side { width: 100%; }
+      .overview-layers { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+      .overview-layers .layer-text { display: none; }
+      .overview-layers .layer-bar { margin-top: 10px; }
+    }
+    @container (max-width: 760px) { .overview-layers { grid-template-columns: repeat(2, 1fr); } }
+    /* Sidebar tree: Overview is the parent, layers are its branches */
+    .menu-item.active { border-left: 0; box-shadow: inset 3px 0 0 #5BA8D0; }
+    .menu-tree { position: relative; }
+    .menu-tree .menu-item { position: relative; padding: 0.55rem 1rem 0.55rem 4.4rem; font-size: 0.9375rem; }
+    .menu-tree .menu-item::before { content: ''; position: absolute; left: 47px; top: 0; height: 50%; width: 14px; border-left: 1px solid #4B5563; border-bottom: 1px solid #4B5563; border-bottom-left-radius: 6px; }
+    .menu-tree .menu-item:not(:last-child)::after { content: ''; position: absolute; left: 47px; top: 0; bottom: 0; border-left: 1px solid #4B5563; }
+    .menu-item:has(+ .menu-tree .menu-item.active) { color: #5BA8D0; }
+    .sidebar.collapsed .menu-tree .menu-item { padding: 0.75rem; }
+    .sidebar.collapsed .menu-tree .menu-item::before, .sidebar.collapsed .menu-tree .menu-item::after { display: none; }
     .content-area {
       flex: 1;
       display: flex;
@@ -718,15 +755,118 @@
         </div>
       </header>
 
+      <!-- Content Wrapper: Sidebar + Panels -->
+      <div class="content-wrapper">
+        <!-- Left Sidebar -->
+        <aside id="sidebar" class="sidebar">
+          <button id="sidebar-toggle" class="sidebar-toggle" onclick="toggleSidebar()" title="Toggle Sidebar">
+            <svg id="sidebar-toggle-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path>
+            </svg>
+          </button>
+          <nav class="sidebar-menu">
+            <!-- Maturity Assessment Section -->
+            <div class="menu-section">
+              <div class="menu-section-title">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+                <span>Maturity Assessment</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('maturity-overview')" data-menu="maturity-overview">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3l8.5 6.2-3.2 10H6.7l-3.2-10L12 3zm0 4.5l4.3 3.1-1.7 5.1H9.4l-1.7-5.1L12 7.5z"></path>
+                </svg>
+                <span>4C Radar</span>
+              </div>
+              <div class="menu-tree">
+              <div class="menu-item" onclick="selectMenuItem('maturity-cloud')" data-menu="maturity-cloud">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
+                </svg>
+                <span>Cloud</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('maturity-cluster')" data-menu="maturity-cluster">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v5m0 8v5M4.2 7.5l4.3 2.5m7 4l4.3 2.5M4.2 16.5l4.3-2.5m7-4l4.3-2.5M12 8a4 4 0 100 8 4 4 0 000-8z"></path>
+                </svg>
+                <span>Cluster</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('maturity-container')" data-menu="maturity-container">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16zM3.3 7L12 12l8.7-5M12 22V12"></path>
+                </svg>
+                <span>Container</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('maturity-code')" data-menu="maturity-code">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6l-6 6 6 6m8-12l6 6-6 6"></path>
+                </svg>
+                <span>Code</span>
+              </div>
+              </div>
+            </div>
+            
+            <!-- Attack Simulation Section -->
+            <div class="menu-section">
+              <div class="menu-section-title">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                </svg>
+                <span>Attack Simulation</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('attack-deployment')" data-menu="attack-deployment">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                </svg>
+                <span>Deployment</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('attack-knowledge-base')" data-menu="attack-knowledge-base">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.25v13m0-13C10.8 5.5 9.2 5 7.5 5S4.2 5.5 3 6.25v13C4.2 18.5 5.8 18 7.5 18s3.3.5 4.5 1.25m0-13C13.2 5.5 14.8 5 16.5 5s3.3.5 4.5 1.25v13C19.8 18.5 18.2 18 16.5 18s-3.3.5-4.5 1.25"></path>
+                </svg>
+                <span>MITRE ATT&amp;CK</span>
+              </div>
+            </div>
+
+            <!-- Integrations Section -->
+            <div class="menu-section">
+              <div class="menu-section-title">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path>
+                  <line x1="8" y1="12" x2="16" y2="12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></line>
+                </svg>
+                <span>Integrations</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('integrations-api-tokens')" data-menu="integrations-api-tokens">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"></path>
+                </svg>
+                <span>API Token</span>
+              </div>
+            </div>
+          </nav>
+        </aside>
+
+        <!-- Panels Area -->
+        <div class="content-area">
+      <header id="section-head"></header>
       <!-- Navigation Bar (Maturity Assessment) -->
       <nav id="maturity-nav" class="mb-6">
       <div id="tabs" class="flex space-x-3 border-b border-gray-700 overflow-x-auto"></div>
       
         <!-- Hidden Platform Selection (Radio Buttons) - for internal logic only -->
         <div style="display: none;">
-            <input type="radio" id="tag-aws" class="tag-filter" name="platform" value="aws" checked>
-            <input type="radio" id="tag-kubernetes" class="tag-filter" name="platform" value="kubernetes">
+            <input type="radio" id="tag-overview" class="tag-filter" name="platform" value="overview" checked>
+            <input type="radio" id="tag-cloud" class="tag-filter" name="platform" value="cloud">
+            <input type="radio" id="tag-cluster" class="tag-filter" name="platform" value="cluster">
+            <input type="radio" id="tag-container" class="tag-filter" name="platform" value="container">
+            <input type="radio" id="tag-code" class="tag-filter" name="platform" value="code">
         </div>
+      </nav>
+
+      <nav id="knowledge-nav" class="mb-6 hidden">
+        <div id="knowledge-tabs" class="flex flex-wrap border-b border-gray-700"></div>
       </nav>
 
       <!-- Navigation Bar (Integrations) -->
@@ -757,75 +897,6 @@
       </div>
     </nav>
 
-      <!-- Content Wrapper: Sidebar + Panels -->
-      <div class="content-wrapper">
-        <!-- Left Sidebar -->
-        <aside id="sidebar" class="sidebar">
-          <button id="sidebar-toggle" class="sidebar-toggle" onclick="toggleSidebar()" title="Toggle Sidebar">
-            <svg id="sidebar-toggle-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path>
-            </svg>
-          </button>
-          <nav class="sidebar-menu">
-            <!-- Maturity Assessment Section -->
-            <div class="menu-section">
-              <div class="menu-section-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
-                </svg>
-                <span>Maturity Assessment</span>
-              </div>
-              <div class="menu-item" onclick="selectMenuItem('maturity-aws')" data-menu="maturity-aws">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
-                </svg>
-                <span>AWS</span>
-              </div>
-              <div class="menu-item" onclick="selectMenuItem('maturity-kubernetes')" data-menu="maturity-kubernetes">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"></path>
-                </svg>
-                <span>Kubernetes</span>
-              </div>
-            </div>
-            
-            <!-- Attack Simulation Section -->
-            <div class="menu-section">
-              <div class="menu-section-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-                </svg>
-                <span>Attack Simulation</span>
-              </div>
-              <div class="menu-item" onclick="selectMenuItem('attack-deployment')" data-menu="attack-deployment">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
-                </svg>
-                <span>Deployment</span>
-              </div>
-            </div>
-
-            <!-- Integrations Section -->
-            <div class="menu-section">
-              <div class="menu-section-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path>
-                  <line x1="8" y1="12" x2="16" y2="12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></line>
-                </svg>
-                <span>Integrations</span>
-              </div>
-              <div class="menu-item" onclick="selectMenuItem('integrations-api-tokens')" data-menu="integrations-api-tokens">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"></path>
-                </svg>
-                <span>API Token</span>
-              </div>
-            </div>
-          </nav>
-        </aside>
-
-        <!-- Panels Area -->
-        <div class="content-area">
       <!-- Content panes -->
       <div id="panes"></div>
         </div>
@@ -869,11 +940,22 @@ function selectMenuItem(menuId) {
     item.classList.remove('active');
   });
   
+  renderSectionHead(menuId);
+  document.getElementById('knowledge-nav').classList.toggle('hidden', menuId !== 'attack-knowledge-base');
+  if (menuId === 'attack-knowledge-base') {
+    ['maturity-nav', 'attack-nav', 'integrations-nav'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+    document.querySelectorAll('[id^="pane-"]').forEach(pane => pane.classList.add('hidden'));
+    showKnowledgeBase();
+  }
   // Map menu items to platform/tab selection
   const menuMap = {
-    'maturity-aws': { platform: 'aws', tab: 'dashboard' },
-    'maturity-kubernetes': { platform: 'kubernetes', tab: 'dashboard' },
+    'maturity-overview': { platform: 'overview', tab: 'dashboard' },
+    'maturity-cloud': { platform: 'cloud', tab: 'dashboard' },
+    'maturity-cluster': { platform: 'cluster', tab: 'dashboard' },
+    'maturity-container': { platform: 'container', tab: 'dashboard' },
+    'maturity-code': { platform: 'code', tab: 'dashboard' },
     'attack-deployment': { platform: null, tab: 'attack-deployment' },
+    'attack-knowledge-base': { platform: null, tab: 'attack-knowledge-base' },
     'integrations-api-tokens': { platform: null, tab: 'integrations-api-tokens' }
   };
   
@@ -1544,9 +1626,6 @@ function setAttackReportLoadingState(isLoading) {
 function createAttackInstallationHTML() {
   return `
     <div class="w-full max-w-full px-4">
-      <div class="mb-3">
-        <h2 class="text-2xl font-bold mb-1" style="color: #5BA8D0;">Installation</h2>
-      </div>
 
       <div class="space-y-6">
         <!-- Overview + Repository -->
@@ -1623,9 +1702,6 @@ function createAttackInstallationHTML() {
 function createAttackReportHTML() {
   return `
     <div class="w-full max-w-full px-4">
-      <div class="mb-3">
-        <h2 class="text-2xl font-bold mb-1" style="color: #5BA8D0;">Attack Simulation Report</h2>
-      </div>
       
       <div class="bg-gray-800 rounded-lg p-6" style="margin-top: calc(1.5rem * calc(1 - var(--tw-space-y-reverse)))">
         <div id="attack-anon-note-report" class="hidden bg-yellow-900/20 border border-yellow-700 rounded-lg p-4 text-sm text-yellow-200">
@@ -2359,6 +2435,7 @@ function syncSidebarMenuState() {
     const menuItem = document.querySelector(`[data-menu="${menuId}"]`);
     if (menuItem) {
       menuItem.classList.add('active');
+      renderSectionHead(menuId);
     }
   } else {
     // Ensure no menu items are active if no radio is checked
@@ -2385,7 +2462,7 @@ function syncSidebarMenuState() {
 class SecurityDashboard {
       constructor() {
         this.config = null;
-        this.selectedTags = ['aws']; // Default to AWS only
+        this.selectedTags = [...LAYER_KEYS]; // Overview: all layers
         this.charts = {};
     this.scoring = { measures: {} };
         this.hasUnsavedChanges = false;
@@ -2433,6 +2510,7 @@ class SecurityDashboard {
 
       this.config = await controlsResponse.json();
       this.scoring = scoring;
+      renameOldMeasureIds(this.config, this.scoring);
       
       // Merge scoring data with controls
       this.mergeControlsWithScoring(this.scoring);
@@ -2503,7 +2581,7 @@ class SecurityDashboard {
     // Filter by tags if specified
     if (tags && tags.length > 0) {
       items = items.filter(item => {
-        const itemTag = item.tags;
+        const itemTag = item.layer;
         return tags.includes(itemTag);
       });
     } else if (tags && tags.length === 0) {
@@ -2528,9 +2606,9 @@ class SecurityDashboard {
       // Check if this measure has ALL scores defined AND none are "Not Applicable" (-1)
       // If ANY maturity value is -1, the entire measure is excluded from assessment
       const hasAllScoresDefined = 
-        item.initial_maturity !== undefined && item.initial_maturity !== -1 && item.initial_maturity !== 'undefined' &&
-        item.present_maturity !== undefined && item.present_maturity !== -1 && item.present_maturity !== 'undefined' &&
-        item.desired_maturity !== undefined && item.desired_maturity !== -1 && item.desired_maturity !== 'undefined';
+        item.initial_maturity !== undefined && item.initial_maturity >= 0 && item.initial_maturity !== 'undefined' &&
+        item.present_maturity !== undefined && item.present_maturity >= 0 && item.present_maturity !== 'undefined' &&
+        item.desired_maturity !== undefined && item.desired_maturity >= 0 && item.desired_maturity !== 'undefined';
       
       // Only include measures that are fully applicable
       if (hasAllScoresDefined) {
@@ -2566,21 +2644,22 @@ class SecurityDashboard {
   filterActionItemsByTags(actionItems, tags) {
     if (!tags || tags.length === 0) return [];
     return actionItems.filter(item => {
-      const itemTag = item.tags;
+      const itemTag = item.layer;
       return tags.includes(itemTag);
     });
   }
 
+  // null = Overview
+  currentLayer() {
+    return this.selectedTags.length === 1 ? LAYERS.find(l => l.key === this.selectedTags[0]) : null;
+  }
+
   updateTagSelection() {
-    const radioButtons = document.querySelectorAll('.tag-filter');
-    this.selectedTags = Array.from(radioButtons)
-      .filter(rb => rb.checked)
-      .map(rb => rb.value);
-    
-    this.refreshTabs();
+    const view = document.querySelector('.tag-filter:checked')?.value || 'overview';
+    this.selectedTags = view === 'overview' ? [...LAYER_KEYS] : [view];
     this.refreshAllPanes();
-    this.updateChartsDisplay();
-    this.drawCharts();
+    this.setupCommentTooltips();
+    this.refreshTabs();
   }
 
   async handleScoringChange(selectElement) {
@@ -2605,7 +2684,12 @@ class SecurityDashboard {
     
     // Convert numeric values for maturity fields
     if (field === 'initial_maturity' || field === 'present_maturity' || field === 'desired_maturity') {
-      this.scoring.measures[measureId][field] = parseInt(value);
+      const scores = applyMaturity(this.scoring.measures[measureId], field, parseInt(value));
+      for (const f of MATURITY_FIELDS) {
+        this.updateActionItemScoring(measureId, f, scores[f]);
+        const select = document.querySelector(`select[data-measure-id="${measureId}"][data-field="${f}"]`);
+        if (select) { select.value = scores[f]; select.classList.toggle('is-empty', scores[f] < 0); }
+      }
     } else {
       this.scoring.measures[measureId][field] = value;
     }
@@ -2630,16 +2714,13 @@ class SecurityDashboard {
     this.drawCharts();
   }
 
-  // A measure is excluded from the assessment when any maturity level is N/A (-1) or unset
-  isMeasureNotApplicable(scores) {
-    return [scores?.initial_maturity, scores?.present_maturity, scores?.desired_maturity]
-      .some(v => v === -1 || v === undefined || Number.isNaN(v));
-  }
-
   refreshMeasureNaState(measureId) {
-    const notApplicable = this.isMeasureNotApplicable(this.scoring?.measures?.[measureId]);
-    document.querySelectorAll(`[data-measure-card="${CSS.escape(measureId)}"] .measure-na-note`)
-      .forEach(note => note.classList.toggle('hidden', !notApplicable));
+    const state = measureState(this.scoring?.measures?.[measureId]);
+    document.querySelectorAll(`[data-measure-card="${CSS.escape(measureId)}"]`).forEach(card => {
+      card.dataset.state = state;
+      card.querySelector('.state-badge').outerHTML = stateBadge(this.scoring?.measures?.[measureId]);
+    });
+    settleStateFilter();
   }
 
   getMeasureDefaults(measureId) {
@@ -2856,50 +2937,16 @@ class SecurityDashboard {
 
 
   updateChartHeader() {
-    let selectedPlatform = 'AWS'; // Default
-    if (this.selectedTags.includes('aws')) {
-      selectedPlatform = 'AWS';
-    } else if (this.selectedTags.includes('kubernetes')) {
-      selectedPlatform = 'Kubernetes';
-    }
-    
-    const headerElement = document.getElementById('selected-platform');
-    if (headerElement) {
-      headerElement.textContent = selectedPlatform;
-    }
+    const el = document.getElementById('overview-layers');
+    if (!el || !this.config) return;
+    const prog = layerProgress(this.config, this.scoring);
+    renderSectionProgress();
+    el.innerHTML = LAYERS.map((l, i) => `<div class="layer-box layer-card" data-corner="${i}" data-open-layer="${l.key}">${layerHead(l, prog[l.key])}</div>`).join('');
   }
 
   updateChartsDisplay() {
-    const awsChart = document.getElementById('chart-aws');
-    const kubernetesChart = document.getElementById('chart-kubernetes');
-    
-    const showAws = this.selectedTags.includes('aws');
-    const showKubernetes = this.selectedTags.includes('kubernetes');
-    
-    // Show/hide charts based on selection
-    awsChart.classList.toggle('hidden', !showAws);
-    kubernetesChart.classList.toggle('hidden', !showKubernetes);
-    
-    // Update chart header
     this.updateChartHeader();
-    
-    // Trigger chart resize after layout change
-    setTimeout(() => {
-      if (this.charts.aws && showAws && this.charts.aws.canvas && this.charts.aws.canvas.parentNode) {
-        try {
-          this.charts.aws.resize();
-        } catch (error) {
-          console.warn('Failed to resize AWS chart:', error);
-        }
-      }
-      if (this.charts.kubernetes && showKubernetes && this.charts.kubernetes.canvas && this.charts.kubernetes.canvas.parentNode) {
-        try {
-          this.charts.kubernetes.resize();
-        } catch (error) {
-          console.warn('Failed to resize Kubernetes chart:', error);
-        }
-      }
-    }, 100);
+    setTimeout(() => { if (this.charts.overall?.canvas?.parentNode) this.charts.overall.resize(); }, 100);
   }
 
   createSlug(text) {
@@ -2940,36 +2987,17 @@ class SecurityDashboard {
     }
   }
 
+  // One chart for all four layers
   drawCharts() {
-    const domains = this.config.security_domains;
-
-    // Draw only the selected chart
-    if (this.selectedTags.includes('aws')) {
-      const filteredData = this.filterDomainsWithData(domains, ['aws']);
-      if (filteredData.domains.length > 0) {
-        this.drawSingleChart('aws', filteredData.labels, filteredData.domains, ['aws']);
-      } else {
-        this.clearChart('aws');
-      }
-      // Clear the other charts
-      this.clearChart('kubernetes');
-    } else if (this.selectedTags.includes('kubernetes')) {
-      const filteredData = this.filterDomainsWithData(domains, ['kubernetes']);
-      if (filteredData.domains.length > 0) {
-        this.drawSingleChart('kubernetes', filteredData.labels, filteredData.domains, ['kubernetes']);
-      } else {
-        this.clearChart('kubernetes');
-      }
-      // Clear the other charts
-      this.clearChart('aws');
-    }
+    const { labels, domains } = this.filterDomainsWithData(this.config.security_domains, LAYER_KEYS);
+    this.drawSingleChart('overall', labels, domains, LAYER_KEYS);
   }
 
   filterDomainsWithData(domains, filterTags) {
     const filteredDomains = domains.filter(domain => {
       return (domain.security_controls || []).some(control => {
         return (control.action_items || []).some(item => {
-          return filterTags.includes(item.tags);
+          return filterTags.includes(item.layer);
         });
       });
     });
@@ -2993,11 +3021,6 @@ class SecurityDashboard {
 
   clearAllCharts() {
     console.log('Clearing all charts...');
-    // Clear AWS chart
-    this.clearChart('aws');
-    // Clear Kubernetes chart
-    this.clearChart('kubernetes');
-    // Clear any other charts that might exist
     Object.keys(this.charts).forEach(tag => {
       this.clearChart(tag);
     });
@@ -3008,17 +3031,8 @@ class SecurityDashboard {
   }
 
   clearChartContainers() {
-    // Clear AWS chart container - show empty chart canvas
-    const awsContainer = document.getElementById('radar-aws')?.parentElement;
-    if (awsContainer) {
-      awsContainer.innerHTML = '<canvas id="radar-aws" width="400" height="400"></canvas>';
-    }
-    
-    // Clear Kubernetes chart container - show empty chart canvas
-    const k8sContainer = document.getElementById('radar-kubernetes')?.parentElement;
-    if (k8sContainer) {
-      k8sContainer.innerHTML = '<canvas id="radar-kubernetes" width="400" height="400"></canvas>';
-    }
+    const box = document.getElementById('radar-overall')?.parentElement;
+    if (box) box.innerHTML = '<canvas id="radar-overall"></canvas><div class="chart-legend" id="legend-overall"></div>';
   }
 
   drawSingleChart(tag, labels, domains, filterTags) {
@@ -3107,6 +3121,7 @@ class SecurityDashboard {
             max: 3,
             ticks: {
               stepSize: 1,
+              backdropColor: 'transparent',
               color: '#D1D5DB'
             },
             grid: {
@@ -3116,6 +3131,7 @@ class SecurityDashboard {
               color: 'rgba(6, 182, 212, 0.3)'
             },
             pointLabels: {
+              callback: l => l.includes('& ') ? l.split(/(?<=&) /) : l.split(' '),
               color: '#D1D5DB',
               font: {
                 size: 14
@@ -3200,7 +3216,7 @@ class SecurityDashboard {
         
         // Apply the offset to align header and legend with chart center
         // Different offsets for AWS and Kubernetes charts
-        const leftOffset = tag === 'aws' ? 15 : 30; // AWS: 15px, Kubernetes: 30px
+        const leftOffset = 0;
         const headerOffsetX = offsetX - leftOffset;
         const legendOffsetX = offsetX - leftOffset;
         header.style.transform = `translateX(${headerOffsetX}px)`;
@@ -3216,30 +3232,29 @@ class SecurityDashboard {
           <span class="text-gray-400">No tags selected - please select AWS and/or Kubernetes tags to view maturity scores</span>
         </div>`;
     }
-    const beforeScore = this.calculateDomainField(domain, 'initial_maturity', this.selectedTags).toFixed(2);
-    const nowScore    = this.calculateDomainField(domain, 'present_maturity', this.selectedTags).toFixed(2);
-    const goalScore   = this.calculateDomainField(domain, 'desired_maturity', this.selectedTags).toFixed(2);
+    const beforeScore = this.calculateDomainField(domain, 'initial_maturity', LAYER_KEYS).toFixed(2);
+    const nowScore    = this.calculateDomainField(domain, 'present_maturity', LAYER_KEYS).toFixed(2);
+    const goalScore   = this.calculateDomainField(domain, 'desired_maturity', LAYER_KEYS).toFixed(2);
 
     const ring = (value, color, track, label) => {
       const pct = (parseFloat(value) / 3 * 100).toFixed(2);
       const gap = (100 - pct).toFixed(2);
       return `
-        <div class="flex flex-col items-center gap-1">
-          <svg width="64" height="64" viewBox="0 0 36 36">
-            <circle cx="18" cy="18" r="15.9155" fill="none" stroke="${track}" stroke-width="3"/>
-            <circle cx="18" cy="18" r="15.9155" fill="none" stroke="${color}" stroke-width="3"
-                    stroke-dasharray="${pct} ${gap}" stroke-dashoffset="25" stroke-linecap="round"/>
-            <text x="18" y="16.5" text-anchor="middle" dominant-baseline="central"
-                  fill="${color}" font-size="7" font-weight="700" font-family="monospace">${value}</text>
-            <text x="18" y="23" text-anchor="middle" dominant-baseline="central"
-                  fill="${color}" font-size="4" opacity="0.6" font-family="sans-serif">/ 3</text>
+        <div class="flex items-center gap-2">
+          <svg width="40" height="40" viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="15.9155" fill="none" stroke="${track}" stroke-width="4"/>
+            <circle cx="18" cy="18" r="15.9155" fill="none" stroke="${color}" stroke-width="4"
+                    stroke-dasharray="${pct} ${gap}" stroke-dashoffset="25"/>
           </svg>
-          <span style="font-size:0.7rem;color:#D1D5DB">${label}</span>
+          <div style="line-height:1.25">
+            <div style="color:${color};font-size:1rem;font-weight:700;font-variant-numeric:tabular-nums">${value}<span style="font-size:.7rem;font-weight:400;opacity:.75"> / 3</span></div>
+            <div style="font-size:.75rem;color:#D1D5DB">${label}</div>
+          </div>
         </div>`;
     };
 
     return `
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-6">
         ${ring(beforeScore, 'rgba(54,162,235,0.9)',  'rgba(54,162,235,0.15)',  'Initial')}
         ${ring(nowScore,    'rgba(255,99,132,0.9)',  'rgba(255,99,132,0.15)',  'Present')}
         ${ring(goalScore,   'rgba(255,205,86,0.9)',  'rgba(255,205,86,0.15)',  'Desired')}
@@ -3247,15 +3262,20 @@ class SecurityDashboard {
   }
 
   refreshCurrentPaneScores() {
-    const domains = this.config.security_domains || [];
-    for (const domain of domains) {
-      const slugName = this.createSlug(domain.name);
-      const pane = document.getElementById(`pane-${slugName}`);
-      if (!pane) continue;
-      if (pane.classList.contains('hidden') || pane.style.display === 'none') continue;
+    for (const domain of this.config.security_domains || []) {
+      const pane = document.getElementById(`pane-${this.createSlug(domain.name)}`);
+      if (!pane || pane.classList.contains('hidden') || pane.style.display === 'none') continue;
       const scoresEl = pane.querySelector('.domain-scores');
       if (scoresEl) scoresEl.innerHTML = this.buildDomainScoresHtml(domain);
+      const progressEl = pane.querySelector('.domain-progress');
+      if (progressEl) { progressEl.innerHTML = this.buildDomainProgressHtml(domain); markStateFilter(pane); }
+      renderSectionProgress();
     }
+  }
+
+  buildDomainProgressHtml(domain) {
+    const items = (domain.security_controls || []).flatMap(c => this.filterActionItemsByTags(c.action_items || [], this.selectedTags));
+    return stateCounts(countStates(items, this.scoring));
   }
 
   createDomainPane(domain, domainIndex) {
@@ -3265,9 +3285,8 @@ class SecurityDashboard {
     pane.className = 'hidden';
 
     // Check which single tag is selected
-    const showAws = this.selectedTags.includes('aws');
-    const showKubernetes = this.selectedTags.includes('kubernetes');
-    const noTagsSelected = this.selectedTags.length === 0;
+    const layer = this.currentLayer();
+    if (!layer) return pane; // Overview has no domain panes
     
     const scoresHtml = this.buildDomainScoresHtml(domain);
 
@@ -3283,8 +3302,12 @@ class SecurityDashboard {
         `<option value="${n}" ${s[v] === n ? 'selected' : ''}>${l}</option>`).join('');
 
     let html = `
-      <div class="flex items-center mb-5 domain-scores">${scoresHtml}</div>
-      <div class="space-y-6 mb-8">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <div class="domain-progress flex flex-wrap gap-2">${this.buildDomainProgressHtml(domain)}</div>
+        <div class="domain-scores">${scoresHtml}</div>
+      </div>
+      <div class="space-y-6 mb-8 domain-measures">
+        <p class="filter-empty text-sm text-gray-400" hidden><span></span> <button type="button" data-filter-clear class="text-cyan-400 hover:underline">Show all</button></p>
     `;
 
     (domain.security_controls || []).forEach((control) => {
@@ -3293,7 +3316,7 @@ class SecurityDashboard {
 
       const controlId = `control-measures-${(control.code || control.id || Math.random()).toString().replace(/[^a-z0-9]/gi, '-')}`;
       html += `
-        <div>
+        <div data-control>
           <div class="flex items-center gap-3 mb-3 cursor-pointer select-none"
                onclick="(function(el){const t=document.getElementById('${controlId}');const open=t.style.display!=='none';t.style.display=open?'none':'';const ch=el.querySelector('.ctrl-chevron');if(ch)ch.style.transform=open?'rotate(-90deg)':'rotate(0deg)';})(this)">
             <div class="w-1 self-stretch rounded-full" style="background:#5BA8D0;min-width:4px"></div>
@@ -3307,25 +3330,25 @@ class SecurityDashboard {
       filteredActionItems.forEach((actionItem) => {
         const measureId = actionItem.measure_id || 'No ID';
         const s = this.scoring?.measures?.[measureId] || {};
-        const hasUndefinedScores = this.isMeasureNotApplicable(s);
         const commentText = actionItem.comment || '';
         const hasComment = commentText.trim().length > 0;
 
         const maturity = (field, color) => `
           <div class="flex flex-col gap-1 min-w-[90px]">
             <span class="text-xs font-medium" style="color:${color}">${field === 'initial_maturity' ? 'Initial' : field === 'present_maturity' ? 'Present' : 'Desired'}</span>
-            <select class="scoring-dropdown bg-gray-900 border border-gray-700 text-white rounded-md px-2 py-1 text-xs focus:outline-none focus:border-cyan-400"
+            <select class="scoring-dropdown bg-gray-900 border border-gray-700 text-white rounded-md px-2 py-1 text-xs focus:outline-none focus:border-cyan-400 ${(s[field] ?? -1) < 0 ? 'is-empty' : ''}"
                     data-measure-id="${measureId}" data-field="${field}">
-              <option value="-1" ${s[field] === -1 || s[field] === undefined ? 'selected' : ''}>N/A</option>
+              <option value="-1" ${s[field] === -1 || s[field] === undefined ? 'selected' : ''}>Not assessed</option>
               <option value="0" ${s[field] === 0 ? 'selected' : ''}>No Adoption</option>
               <option value="1" ${s[field] === 1 ? 'selected' : ''}>Low</option>
               <option value="2" ${s[field] === 2 ? 'selected' : ''}>Medium</option>
               <option value="3" ${s[field] === 3 ? 'selected' : ''}>High</option>
+              <option value="-2" ${s[field] === -2 ? 'selected' : ''}>Not applicable</option>
             </select>
           </div>`;
 
         html += `
-          <div class="bg-gray-800 rounded-lg p-4" data-measure-card="${this.escapeHtml(measureId)}">
+          <div class="bg-gray-800 rounded-lg p-4" data-measure-card="${this.escapeHtml(measureId)}" data-state="${measureState(s)}">
             <div class="flex flex-col lg:flex-row gap-4">
               <div class="flex-1 min-w-0">
                 <div class="relative ${hasComment ? 'comment-hover-container' : ''}">
@@ -3333,8 +3356,7 @@ class SecurityDashboard {
                   ${hasComment ? `<div class="comment-tooltip"><div class="whitespace-pre-wrap select-text">${this.escapeHtml(commentText)}</div></div>` : ''}
                 </div>
 
-                ${this.createLinkedTtpLinks(actionItem.linked_ttps) ? `<div class="mt-2 text-xs">${this.createLinkedTtpLinks(actionItem.linked_ttps)}</div>` : ''}
-                <div class="measure-na-note text-xs text-yellow-400 mt-1 ${hasUndefinedScores ? '' : 'hidden'}">⚠ Not applicable. Excluded from assessment.</div>
+                ${true ? `<div class="mt-2">${stateBadge(s)}</div>` : ''}
               </div>
               <div class="flex flex-wrap gap-3 items-end shrink-0">
                 <div class="flex flex-col gap-1 min-w-[80px]">
@@ -3368,83 +3390,19 @@ class SecurityDashboard {
 
     html += '</div>';
     pane.innerHTML = html;
+    applyStateFilter(pane);
     
     return pane;
   }
 
-  // Create links for TTPs from database relationships
-  createLinkedTtpLinks(linkedTtps) {
-    if (!linkedTtps || !Array.isArray(linkedTtps) || linkedTtps.length === 0) {
-      return '<span class="text-gray-500">No TTPs linked</span>';
-    }
-    
-    return linkedTtps.map(ttp => {
-      const displayText = `${ttp.tactic}: ${ttp.technique}`;
-      return `<a href="mitre.html?slug=${ttp.slug}" target="_blank" class="inline-block bg-purple-600 hover:bg-purple-700 text-white px-2 py-1 rounded text-xs mr-1 mb-1 cursor-pointer transition-colors">${this.escapeHtml(displayText)}</a>`;
-    }).join('');
+  escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
   }
-
-  createMitreLink(mitreValue) {
-    if (!mitreValue || mitreValue === 'undefined' || mitreValue === 'N/A') {
-      return this.escapeHtml(mitreValue || 'N/A');
-    }
-    
-    if (Array.isArray(mitreValue)) {
-      return mitreValue.map(singleValue => this.createSingleMitreLink(singleValue)).join('<br>');
-    }
-    
-    return this.createSingleMitreLink(mitreValue);
-  }
-
-  createSingleMitreLink(mitreValue) {
-    if (!mitreValue || mitreValue === 'undefined' || mitreValue === 'N/A') {
-      return this.escapeHtml(mitreValue || 'N/A');
-    }
-    
-    const parts = mitreValue.split(':');
-    let slug;
-    
-    if (parts.length !== 2) {
-      // Fallback for malformed MITRE values
-      slug = this.convertToSlugFormat(mitreValue.replace(/[:/]/g, ''));
-    } else {
-      const tactic = parts[0].trim();
-      const technique = parts[1].trim();
-      slug = this.convertToSlugFormat(tactic) + '/' + this.convertToSlugFormat(technique);
-    }
-    
-    const displayValue = mitreValue.replace(/\s+/g, ''); // Remove all spaces
-    return `<a href="mitre/${slug}" target="_blank" class="text-blue-400 hover:text-blue-300 underline">${this.escapeHtml(displayValue)}</a>`;
-  }
-
-  convertToKebabCase(str) {
-    return str
-      // Insert dash before uppercase letters that follow lowercase letters
-      .replace(/([a-z])([A-Z])/g, '$1-$2')
-      // Replace spaces with dashes
-      .replace(/\s+/g, '-')
-      // Convert to lowercase
-      .toLowerCase()
-      // Remove any duplicate dashes
-      .replace(/-+/g, '-')
-      // Remove leading/trailing dashes
-      .replace(/^-|-$/g, '');
-  }
-
-  // Convert to slug format matching backend generateSlug function
-  convertToSlugFormat(str) {
-    return str.toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, ''); // Remove leading/trailing dashes
-      }
-
-      escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-      }
 
   activateTab(slugName) {
+    if (slugName !== 'dashboard') this.activeDomain = slugName;
     const tabs = document.querySelectorAll('[id^="tab-"]');
     const panes = document.querySelectorAll('[id^="pane-"]');
 
@@ -3461,11 +3419,13 @@ class SecurityDashboard {
       pane.classList.toggle('hidden', !isActive);
     });
 
+    applyStateFilter();
     // Explicitly handle dashboard pane visibility
     const dashboardPane = document.getElementById('pane-dashboard');
     if (dashboardPane) {
       if (slugName === 'dashboard') {
         dashboardPane.classList.remove('hidden');
+        this.updateChartsDisplay();
         this.drawCharts();
       } else {
         dashboardPane.classList.add('hidden');
@@ -3481,7 +3441,7 @@ class SecurityDashboard {
     
     return (domain.security_controls || []).some(control => {
       return (control.action_items || []).some(item => {
-        return this.selectedTags.includes(item.tags);
+        return this.selectedTags.includes(item.layer);
       });
     });
   }
@@ -3495,13 +3455,12 @@ class SecurityDashboard {
     
     // Create filtered tabs
     const filteredDomains = domains.filter(domain => this.hasMeasuresForSelectedPlatform(domain));
-    const tabs = [
-      { name: 'Dashboard', slug: 'dashboard' },
-      ...filteredDomains.map(domain => ({
-        name: domain.name,
-        slug: this.createSlug(domain.name)
-      }))
-    ];
+    // Overview has the chart only; a layer has its domains
+    const tabs = this.currentLayer()
+      ? filteredDomains.map(domain => ({ name: domain.name, slug: this.createSlug(domain.name) }))
+      : [{ name: '4C Radar', slug: 'dashboard' }];
+    // Keep the open domain when switching layers
+    const initial = tabs.find(t => t.slug === this.activeDomain) || tabs[0];
 
     // If no domains have measures for selected platform, show message
     if (filteredDomains.length === 0 && domains.length > 0) {
@@ -3519,11 +3478,8 @@ class SecurityDashboard {
       button.onclick = () => this.activateTab(tab.slug);
       tabsElement.appendChild(button);
 
-      // Activate first tab (Dashboard) if it's the first one
-      if (index === 0) {
-        this.activateTab(tab.slug);
-      }
     });
+    if (initial) this.activateTab(initial.slug);
   }
 
   initApp() {
@@ -3545,25 +3501,17 @@ class SecurityDashboard {
     const dashboardPane = document.createElement('div');
     dashboardPane.id = 'pane-dashboard';
     dashboardPane.innerHTML = `
-      <div class="mb-0">
-        <!-- Chart Header -->
-        <div id="chart-header" class="text-center mb-4">
-          <h2 id="selected-platform" class="text-2xl font-bold" style="color: #5BA8D0;">AWS</h2>
+      <div class="overview">
+        <div id="chart-overall" class="chart">
+          <canvas id="radar-overall"></canvas>
+          <div class="chart-legend" id="legend-overall"></div>
         </div>
-        
-        <!-- Main Content Area -->
-        <div class="main-content">
-          <div id="chart-aws" class="chart hidden">
-            <canvas id="radar-aws"></canvas>
-            <div class="chart-legend" id="legend-aws"></div>
-          </div>
-          <div id="chart-kubernetes" class="chart hidden">
-            <canvas id="radar-kubernetes"></canvas>
-            <div class="chart-legend" id="legend-kubernetes"></div>
-          </div>
+        <div class="overview-side">
+          <div class="overview-layers" id="overview-layers"></div>
         </div>
       </div>
     `;
+    onLayerClick(dashboardPane, layer => selectMenuItem(`maturity-${layer}`));
     panesElement.appendChild(dashboardPane);
 
     // Create domain panes

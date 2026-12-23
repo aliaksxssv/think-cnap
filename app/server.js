@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { Pool } = require('pg');
 const { runMigrations } = require('./migrate');
 const mailer = require('./mailer');
+const { LAYERS, layerOrder, NOT_ASSESSED, NOT_APPLICABLE, measureIdResolver } = require('./catalog');
 const { hashPassword, verifyPassword, signJWT, verifyJWT, isValidEmail, ensureAdminUser } = require('./security');
 
 const app = express();
@@ -157,24 +158,26 @@ function getJwtSecret() {
   return JWT_SECRET;
 }
 
-function generateSlug(tactic, technique) {
-  const tacticSlug = String(tactic || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  const techniqueSlug = String(technique || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return `${tacticSlug}/${techniqueSlug}`;
-}
-
 function isValidPassword(value) {
   return typeof value === 'string' && value.length >= 8;
 }
 
-function isValidTags(value) {
-  return ['aws', 'kubernetes'].includes(value);
+// A Well-Architected code repeats across layers, but only once per layer.
+// Sends the error response and returns false when the control cannot be saved.
+async function checkControlLayer(res, id, code, layer) {
+  if (!LAYERS.includes(layer)) {
+    res.status(400).json({ error: `layer must be one of: ${LAYERS.join(', ')}` });
+    return false;
+  }
+  const { rows } = await pool.query(
+    'SELECT 1 FROM security_controls WHERE code = $1 AND layer = $2 AND id <> $3',
+    [code, layer, id]
+  );
+  if (rows.length > 0) {
+    res.status(409).json({ error: `${code} already exists in the ${layer} layer` });
+    return false;
+  }
+  return true;
 }
 
 function isValidImpactEffort(value) {
@@ -281,17 +284,17 @@ app.get('/api/controls', async (req, res) => {
         c.id as control_id,
         c.code as control_code,
         c.text as control_text,
+        c.layer,
         a.id as action_id,
         a.measure_id,
         a.measure,
         a.comment,
-        a.tags
+        m.old_id as previous_id
       FROM security_domains d
       LEFT JOIN security_controls c ON d.id = c.domain_id
       LEFT JOIN action_items a ON c.id = a.control_id
-      ORDER BY d.id, c.id, 
-        CASE WHEN a.tags = 'aws' THEN 1 WHEN a.tags = 'kubernetes' THEN 2 ELSE 3 END,
-        a.measure_id
+      LEFT JOIN measure_id_aliases m ON m.new_id = a.measure_id
+      ORDER BY d.id, c.code, ${layerOrder('c.layer')}, c.id, a.measure_id
       `
     );
 
@@ -306,6 +309,8 @@ app.get('/api/controls', async (req, res) => {
       const domain = domainsMap.get(row.domain_id);
       if (row.control_id && !domain.security_controls.has(row.control_id)) {
         domain.security_controls.set(row.control_id, {
+          id: row.control_id,
+          layer: row.layer,
           code: row.control_code,
           text: row.control_text,
           action_items: []
@@ -317,38 +322,10 @@ app.get('/api/controls', async (req, res) => {
           measure_id: row.measure_id,
           measure: row.measure,
           comment: row.comment || '',
-          tags: row.tags,
-          action_id: row.action_id
+          layer: row.layer,
+          // ID before the 4C model: lets the client carry over scores kept in the browser
+          previous_id: row.previous_id || undefined
         });
-      }
-    }
-
-    const ttpRows = await pool.query(
-      `
-      SELECT mtr.measure_id, mt.id, mt.tactic, mt.technique, mt.slug
-      FROM measure_ttp_relationships mtr
-      JOIN mitre_ttps mt ON mtr.ttp_id = mt.id
-      ORDER BY mt.tactic, mt.technique
-      `
-    );
-    const ttpMap = new Map();
-    for (const row of ttpRows.rows) {
-      if (!ttpMap.has(row.measure_id)) {
-        ttpMap.set(row.measure_id, []);
-      }
-      ttpMap.get(row.measure_id).push({
-        id: row.id,
-        tactic: row.tactic,
-        technique: row.technique,
-        slug: row.slug
-      });
-    }
-
-    for (const domain of domainsMap.values()) {
-      for (const control of domain.security_controls.values()) {
-        for (const actionItem of control.action_items) {
-          actionItem.linked_ttps = ttpMap.get(actionItem.measure_id) || [];
-        }
       }
     }
 
@@ -653,10 +630,10 @@ app.get('/api/admin/controls', async (req, res) => {
   try {
     const { rows } = await pool.query(
       `
-      SELECT c.id, c.code, c.text, c.domain_id, d.name AS domain_name
+      SELECT c.id, c.code, c.layer, c.text, c.domain_id, d.name AS domain_name
       FROM security_controls c
       LEFT JOIN security_domains d ON c.domain_id = d.id
-      ORDER BY c.id
+      ORDER BY c.domain_id, c.code, ${layerOrder('c.layer')}, c.id
       `
     );
     res.json(rows);
@@ -671,58 +648,15 @@ app.get('/api/admin/measures', async (req, res) => {
   try {
     const { rows } = await pool.query(
       `
-      SELECT id, control_id, measure_id, measure, comment, mitre, tags
-      FROM action_items
-      ORDER BY id
-      `
-    );
-    const ttpRows = await pool.query(
-      `
-      SELECT mtr.measure_id, mt.id, mt.tactic, mt.technique, mt.slug
-      FROM measure_ttp_relationships mtr
-      JOIN mitre_ttps mt ON mtr.ttp_id = mt.id
-      ORDER BY mt.tactic, mt.technique
-      `
-    );
-    const ttpMap = new Map();
-    for (const row of ttpRows.rows) {
-      if (!ttpMap.has(row.measure_id)) {
-        ttpMap.set(row.measure_id, []);
-      }
-      ttpMap.get(row.measure_id).push({
-        id: row.id,
-        tactic: row.tactic,
-        technique: row.technique,
-        slug: row.slug
-      });
-    }
-    const measures = rows.map(measure => ({
-      ...measure,
-      linked_ttps: ttpMap.get(measure.measure_id) || []
-    }));
-    res.json(measures);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to load measures', message: error.message });
-  }
-});
-
-app.get('/api/admin/mitre', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const { rows } = await pool.query(
-      `
-      SELECT m.id, m.tactic, m.technique, m.slug, m.created_at, m.updated_at,
-             COUNT(e.id) AS example_count
-      FROM mitre_ttps m
-      LEFT JOIN mitre_exploitation_examples e ON m.id = e.ttp_id
-      GROUP BY m.id
-      ORDER BY m.tactic, m.technique
+      SELECT a.id, a.control_id, a.measure_id, a.measure, a.comment, c.code AS control_code, c.layer
+      FROM action_items a
+      JOIN security_controls c ON c.id = a.control_id
+      ORDER BY c.domain_id, c.code, ${layerOrder('c.layer')}, a.measure_id
       `
     );
     res.json(rows);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to load mitre', message: error.message });
+    res.status(500).json({ error: 'Failed to load measures', message: error.message });
   }
 });
 
@@ -870,7 +804,7 @@ app.post('/api/admin/controls', async (req, res) => {
   const admin = await requireAdmin(req, res);
   if (!admin) return;
   try {
-    const { code, text, domain_id } = req.body || {};
+    const { code, text, domain_id, layer } = req.body || {};
     const controlCode = String(code || '').trim();
     const controlText = String(text || '').trim();
     const domainId = Number(domain_id);
@@ -883,13 +817,14 @@ app.post('/api/admin/controls', async (req, res) => {
     if (controlText.length > 1000) {
       return res.status(400).json({ error: 'Control text is too long' });
     }
+    if (!(await checkControlLayer(res, 0, controlCode, layer))) return;
     const result = await pool.query(
       `
-      INSERT INTO security_controls (code, text, domain_id)
-      VALUES ($1, $2, $3)
+      INSERT INTO security_controls (code, text, domain_id, layer)
+      VALUES ($1, $2, $3, $4)
       RETURNING id
       `,
-      [controlCode, controlText, domainId]
+      [controlCode, controlText, domainId, layer]
     );
     res.json({ success: true, id: result.rows[0].id, message: 'Control created successfully' });
   } catch (error) {
@@ -901,7 +836,7 @@ app.put('/api/admin/controls/:id', async (req, res) => {
   const admin = await requireAdmin(req, res);
   if (!admin) return;
   try {
-    const { code, text, domain_id } = req.body || {};
+    const { code, text, domain_id, layer } = req.body || {};
     const controlCode = String(code || '').trim();
     const controlText = String(text || '').trim();
     const domainId = Number(domain_id);
@@ -914,13 +849,14 @@ app.put('/api/admin/controls/:id', async (req, res) => {
     if (controlText.length > 1000) {
       return res.status(400).json({ error: 'Control text is too long' });
     }
+    if (!(await checkControlLayer(res, req.params.id, controlCode, layer))) return;
     const result = await pool.query(
       `
       UPDATE security_controls
-      SET code = $1, text = $2, domain_id = $3
-      WHERE id = $4
+      SET code = $1, text = $2, domain_id = $3, layer = $4
+      WHERE id = $5
       `,
-      [controlCode, controlText, domainId, req.params.id]
+      [controlCode, controlText, domainId, layer, req.params.id]
     );
     if (result.rowCount === 0) {
       return res.status(404).json({ error: 'Control not found' });
@@ -958,9 +894,10 @@ app.get('/api/admin/measures/:id', async (req, res) => {
   try {
     const result = await pool.query(
       `
-      SELECT a.id, a.measure_id, a.measure, a.comment, a.tags, a.control_id,
+      SELECT a.id, a.measure_id, a.measure, a.comment, a.control_id, c.code AS control_code, c.layer,
              s.impact, s.effort, s.before_score, s.maturity_score, s.goal_score
       FROM action_items a
+      JOIN security_controls c ON c.id = a.control_id
       LEFT JOIN scoring s ON a.measure_id = s.measure_id AND s.is_default = 1
       WHERE a.id = $1
       `,
@@ -970,16 +907,11 @@ app.get('/api/admin/measures/:id', async (req, res) => {
       return res.status(404).json({ error: 'Measure not found' });
     }
     const measure = result.rows[0];
-    const ttpRows = await pool.query(
-      'SELECT ttp_id FROM measure_ttp_relationships WHERE measure_id = $1',
-      [measure.measure_id]
-    );
     res.json({
       ...measure,
       initial_maturity: measure.before_score ?? -1,
       present_maturity: measure.maturity_score ?? -1,
-      desired_maturity: measure.goal_score ?? -1,
-      ttp_ids: ttpRows.rows.map(row => row.ttp_id)
+      desired_maturity: measure.goal_score ?? -1
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to get measure', message: error.message });
@@ -990,19 +922,15 @@ app.post('/api/admin/measures', async (req, res) => {
   const admin = await requireAdmin(req, res);
   if (!admin) return;
   try {
-    const { measure_id, measure, comment, tags, control_id, ttp_ids, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
+    const { measure_id, measure, comment, control_id, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
     const measureId = String(measure_id || '').trim();
     const measureText = String(measure || '').trim();
-    const measureTags = String(tags || '').trim();
     const controlId = Number(control_id);
-    if (!measureId || !measureText || !measureTags || !Number.isFinite(controlId)) {
-      return res.status(400).json({ error: 'measure_id, measure, tags, and control_id are required' });
+    if (!measureId || !measureText || !Number.isFinite(controlId)) {
+      return res.status(400).json({ error: 'measure_id, measure, and control_id are required' });
     }
     if (measureId.length > 64) {
       return res.status(400).json({ error: 'Measure ID is too long' });
-    }
-    if (!isValidTags(measureTags)) {
-      return res.status(400).json({ error: 'Invalid tags value' });
     }
     if (impact && !isValidImpactEffort(impact)) {
       return res.status(400).json({ error: 'Invalid impact value' });
@@ -1012,11 +940,11 @@ app.post('/api/admin/measures', async (req, res) => {
     }
     const insertResult = await pool.query(
       `
-      INSERT INTO action_items (measure_id, measure, comment, tags, control_id)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO action_items (measure_id, measure, comment, control_id)
+      VALUES ($1, $2, $3, $4)
       RETURNING id
       `,
-      [measureId, measureText, comment || '', measureTags, controlId]
+      [measureId, measureText, comment || '', controlId]
     );
     await pool.query(
       `
@@ -1025,7 +953,7 @@ app.post('/api/admin/measures', async (req, res) => {
       VALUES ($1, NULL, $2, $3, $4, $5, $6, 1)
       `,
       [
-        measure_id,
+        measureId,
         impact || 'medium',
         effort || 'medium',
         initial_maturity ?? -1,
@@ -1033,16 +961,6 @@ app.post('/api/admin/measures', async (req, res) => {
         desired_maturity ?? -1
       ]
     );
-    if (Array.isArray(ttp_ids) && ttp_ids.length > 0) {
-      for (const ttpIdRaw of ttp_ids) {
-        const ttpId = Number(ttpIdRaw);
-        if (!Number.isFinite(ttpId)) continue;
-        await pool.query(
-          'INSERT INTO measure_ttp_relationships (measure_id, ttp_id) VALUES ($1, $2)',
-          [measureId, ttpId]
-        );
-      }
-    }
     res.json({ success: true, id: insertResult.rows[0].id, message: 'Measure created successfully' });
   } catch (error) {
     res.status(500).json({ error: 'Failed to create measure', message: error.message });
@@ -1053,19 +971,15 @@ app.put('/api/admin/measures/:id', async (req, res) => {
   const admin = await requireAdmin(req, res);
   if (!admin) return;
   try {
-    const { measure_id, measure, comment, tags, control_id, ttp_ids, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
+    const { measure_id, measure, comment, control_id, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
     const measureId = String(measure_id || '').trim();
     const measureText = String(measure || '').trim();
-    const measureTags = String(tags || '').trim();
     const controlId = Number(control_id);
-    if (!measureId || !measureText || !measureTags || !Number.isFinite(controlId)) {
-      return res.status(400).json({ error: 'measure_id, measure, tags, and control_id are required' });
+    if (!measureId || !measureText || !Number.isFinite(controlId)) {
+      return res.status(400).json({ error: 'measure_id, measure, and control_id are required' });
     }
     if (measureId.length > 64) {
       return res.status(400).json({ error: 'Measure ID is too long' });
-    }
-    if (!isValidTags(measureTags)) {
-      return res.status(400).json({ error: 'Invalid tags value' });
     }
     if (impact && !isValidImpactEffort(impact)) {
       return res.status(400).json({ error: 'Invalid impact value' });
@@ -1076,10 +990,10 @@ app.put('/api/admin/measures/:id', async (req, res) => {
     const result = await pool.query(
       `
       UPDATE action_items
-      SET measure_id = $1, measure = $2, comment = $3, tags = $4, control_id = $5
-      WHERE id = $6
+      SET measure_id = $1, measure = $2, comment = $3, control_id = $4
+      WHERE id = $5
       `,
-      [measureId, measureText, comment || '', measureTags, controlId, req.params.id]
+      [measureId, measureText, comment || '', controlId, req.params.id]
     );
     if (result.rowCount === 0) {
       return res.status(404).json({ error: 'Measure not found' });
@@ -1116,19 +1030,6 @@ app.put('/api/admin/measures/:id', async (req, res) => {
         ]
       );
     }
-    if (ttp_ids !== undefined) {
-      await pool.query('DELETE FROM measure_ttp_relationships WHERE measure_id = $1', [measureId]);
-      if (Array.isArray(ttp_ids) && ttp_ids.length > 0) {
-        for (const ttpIdRaw of ttp_ids) {
-          const ttpId = Number(ttpIdRaw);
-          if (!Number.isFinite(ttpId)) continue;
-          await pool.query(
-            'INSERT INTO measure_ttp_relationships (measure_id, ttp_id) VALUES ($1, $2)',
-            [measureId, ttpId]
-          );
-        }
-      }
-    }
     res.json({ success: true, message: 'Measure updated successfully' });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update measure', message: error.message });
@@ -1148,181 +1049,10 @@ app.delete('/api/admin/measures/:id', async (req, res) => {
     }
     const measureId = measureRes.rows[0].measure_id;
     await pool.query('DELETE FROM scoring WHERE measure_id = $1', [measureId]);
-    await pool.query('DELETE FROM measure_ttp_relationships WHERE measure_id = $1', [measureId]);
     await pool.query('DELETE FROM action_items WHERE id = $1', [req.params.id]);
     res.json({ success: true, message: 'Measure deleted successfully' });
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete measure', message: error.message });
-  }
-});
-
-app.get('/api/admin/mitre/:id', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const result = await pool.query('SELECT * FROM mitre_ttps WHERE id = $1', [req.params.id]);
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'MITRE TTP not found' });
-    }
-    res.json(result.rows[0]);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to get MITRE TTP', message: error.message });
-  }
-});
-
-app.post('/api/admin/mitre', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const { tactic, technique } = req.body || {};
-    if (!tactic || !technique) {
-      return res.status(400).json({ error: 'Tactic and technique are required' });
-    }
-    const slug = generateSlug(tactic, technique);
-    const result = await pool.query(
-      'INSERT INTO mitre_ttps (tactic, technique, slug) VALUES ($1, $2, $3) RETURNING id',
-      [tactic, technique, slug]
-    );
-    res.json({ success: true, id: result.rows[0].id, message: 'MITRE TTP created successfully' });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to create MITRE TTP', message: error.message });
-  }
-});
-
-app.put('/api/admin/mitre/:id', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const { tactic, technique } = req.body || {};
-    const slug = generateSlug(tactic, technique);
-    const result = await pool.query(
-      `
-      UPDATE mitre_ttps
-      SET tactic = $1, technique = $2, slug = $3, updated_at = now()
-      WHERE id = $4
-      `,
-      [tactic, technique, slug, req.params.id]
-    );
-    if (result.rowCount === 0) {
-      return res.status(404).json({ error: 'MITRE TTP not found' });
-    }
-    res.json({ success: true, message: 'MITRE TTP updated successfully' });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to update MITRE TTP', message: error.message });
-  }
-});
-
-app.delete('/api/admin/mitre/:id', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    await pool.query('DELETE FROM mitre_exploitation_examples WHERE ttp_id = $1', [req.params.id]);
-    const result = await pool.query('DELETE FROM mitre_ttps WHERE id = $1', [req.params.id]);
-    if (result.rowCount === 0) {
-      return res.status(404).json({ error: 'MITRE TTP not found' });
-    }
-    res.json({ success: true, message: 'MITRE TTP deleted successfully' });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete MITRE TTP', message: error.message });
-  }
-});
-
-app.get('/api/admin/mitre/:id/examples', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const result = await pool.query(
-      `
-      SELECT * FROM mitre_exploitation_examples
-      WHERE ttp_id = $1
-      ORDER BY order_index, id
-      `,
-      [req.params.id]
-    );
-    res.json(result.rows);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to load examples', message: error.message });
-  }
-});
-
-app.get('/api/admin/mitre/:id/examples/:exampleId', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const result = await pool.query(
-      `
-      SELECT * FROM mitre_exploitation_examples
-      WHERE ttp_id = $1 AND id = $2
-      `,
-      [req.params.id, req.params.exampleId]
-    );
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Example not found' });
-    }
-    res.json(result.rows[0]);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to load example', message: error.message });
-  }
-});
-
-app.post('/api/admin/mitre/:id/examples', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const { title, description, code_block, order_index } = req.body || {};
-    if (!title) {
-      return res.status(400).json({ error: 'Title is required' });
-    }
-    const result = await pool.query(
-      `
-      INSERT INTO mitre_exploitation_examples (ttp_id, title, description, code_block, order_index, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, $5, now(), now())
-      RETURNING id
-      `,
-      [req.params.id, title, description || null, code_block || null, order_index ?? 0]
-    );
-    res.json({ success: true, id: result.rows[0].id, message: 'Example created successfully' });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to create example', message: error.message });
-  }
-});
-
-app.put('/api/admin/mitre/:id/examples/:exampleId', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const { title, description, code_block, order_index } = req.body || {};
-    const result = await pool.query(
-      `
-      UPDATE mitre_exploitation_examples
-      SET title = $1, description = $2, code_block = $3, order_index = $4, updated_at = now()
-      WHERE ttp_id = $5 AND id = $6
-      `,
-      [title, description || null, code_block || null, order_index ?? 0, req.params.id, req.params.exampleId]
-    );
-    if (result.rowCount === 0) {
-      return res.status(404).json({ error: 'Example not found' });
-    }
-    res.json({ success: true, message: 'Example updated successfully' });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to update example', message: error.message });
-  }
-});
-
-app.delete('/api/admin/mitre/:id/examples/:exampleId', async (req, res) => {
-  const admin = await requireAdmin(req, res);
-  if (!admin) return;
-  try {
-    const result = await pool.query(
-      'DELETE FROM mitre_exploitation_examples WHERE ttp_id = $1 AND id = $2',
-      [req.params.id, req.params.exampleId]
-    );
-    if (result.rowCount === 0) {
-      return res.status(404).json({ error: 'Example not found' });
-    }
-    res.json({ success: true, message: 'Example deleted successfully' });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to delete example', message: error.message });
   }
 });
 
@@ -1370,8 +1100,19 @@ app.post('/api/user/:userId/scoring', async (req, res) => {
   const auth = await requireAuth(req, res, userId);
   if (!auth) return;
 
-  const measures = req.body?.measures || {};
-  if (Object.keys(measures).length === 0) {
+  // Scores by current measure ID. Unknown IDs are skipped: one of them would fail the whole transaction.
+  // If both the old and the new ID of a measure are sent, the new one wins.
+  const measures = new Map();
+  try {
+    const resolveId = await measureIdResolver(pool);
+    for (const [sentId, scoring] of Object.entries(req.body?.measures || {})) {
+      const measureId = resolveId(sentId);
+      if (measureId && (sentId === measureId || !measures.has(measureId))) measures.set(measureId, scoring);
+    }
+  } catch (error) {
+    return res.status(500).json({ error: 'Failed to save user scoring', message: error.message });
+  }
+  if (measures.size === 0) {
     return res.json({ success: true, message: 'No measures to save', updated: 0 });
   }
 
@@ -1381,7 +1122,7 @@ app.post('/api/user/:userId/scoring', async (req, res) => {
     let successCount = 0;
     const results = [];
 
-    for (const [measureId, scoring] of Object.entries(measures)) {
+    for (const [measureId, scoring] of measures) {
       try {
         await client.query(
           `
@@ -1425,47 +1166,6 @@ app.post('/api/user/:userId/scoring', async (req, res) => {
     return res.status(500).json({ error: 'Failed to save user scoring', message: error.message });
   } finally {
     client.release();
-  }
-});
-
-app.get('/api/mitre/by-slug/*', async (req, res) => {
-  try {
-    const slug = req.params[0];
-    if (!slug) {
-      return res.status(400).json({ error: 'Slug is required' });
-    }
-    const result = await pool.query(
-      `
-      SELECT id, tactic, technique, slug, created_at, updated_at
-      FROM mitre_ttps
-      WHERE slug = $1
-      `,
-      [slug]
-    );
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'TTP not found' });
-    }
-    return res.json(result.rows[0]);
-  } catch (error) {
-    return res.status(500).json({ error: 'Internal server error', message: error.message });
-  }
-});
-
-app.get('/api/mitre/:id/examples', async (req, res) => {
-  try {
-    const ttpId = req.params.id;
-    const result = await pool.query(
-      `
-      SELECT id, title, description, code_block, order_index, created_at, updated_at
-      FROM mitre_exploitation_examples
-      WHERE ttp_id = $1
-      ORDER BY order_index ASC, created_at ASC
-      `,
-      [ttpId]
-    );
-    return res.json(result.rows);
-  } catch (error) {
-    return res.status(500).json({ error: 'Internal server error', message: error.message });
   }
 });
 
@@ -1901,7 +1601,8 @@ app.get('/attack-simulation-report', async (req, res) => {
 // Integrations (opaque API token auth)
 // ---------------------------------------------------------------------------
 
-app.get('/api/integrations/get-user-aws-maturity', async (req, res) => {
+// User scores merged with the defaults, as domain -> control -> measures, for the given layers
+async function sendUserMaturity(req, res, layers, { legacy = false } = {}) {
   try {
     const record = await requireApiToken(getBearerToken(req), res);
     if (!record) return;
@@ -1914,6 +1615,7 @@ app.get('/api/integrations/get-user-aws-maturity', async (req, res) => {
         c.id   AS control_id,
         c.code AS control_code,
         c.text AS control_text,
+        c.layer,
         a.measure_id,
         a.measure,
         a.comment,
@@ -1924,15 +1626,17 @@ app.get('/api/integrations/get-user-aws-maturity', async (req, res) => {
         COALESCE(u.goal_score,     def.goal_score)     AS desired_maturity
       FROM security_domains d
       JOIN security_controls c ON c.domain_id  = d.id
-      JOIN action_items a      ON a.control_id = c.id AND a.tags = 'aws'
+      JOIN action_items a      ON a.control_id = c.id
       LEFT JOIN scoring def    ON def.measure_id = a.measure_id AND def.is_default = 1
       LEFT JOIN scoring u      ON u.measure_id  = a.measure_id
                               AND u.user_id    = $1
                               AND u.is_default = 0
-      ORDER BY d.id, c.id, a.measure_id
+      WHERE c.layer = ANY($2)
+      ORDER BY d.id, c.code, ${layerOrder('c.layer')}, c.id, a.measure_id
       `,
-      [String(record.user_id)]
+      [String(record.user_id), layers]
     );
+    const level = value => (legacy && value === NOT_APPLICABLE ? NOT_ASSESSED : value);
 
     const domainsMap = new Map();
     for (const row of rows) {
@@ -1944,6 +1648,7 @@ app.get('/api/integrations/get-user-aws-maturity', async (req, res) => {
         domain.controls.set(row.control_id, {
           id: row.control_id,
           code: row.control_code,
+          layer: row.layer,
           description: row.control_text,
           measures: []
         });
@@ -1954,9 +1659,9 @@ app.get('/api/integrations/get-user-aws-maturity', async (req, res) => {
         comment: row.comment || '',
         impact: row.impact,
         effort: row.effort,
-        initial_maturity: row.initial_maturity,
-        present_maturity: row.present_maturity,
-        desired_maturity: row.desired_maturity
+        initial_maturity: level(row.initial_maturity),
+        present_maturity: level(row.present_maturity),
+        desired_maturity: level(row.desired_maturity)
       });
     }
 
@@ -1969,10 +1674,17 @@ app.get('/api/integrations/get-user-aws-maturity', async (req, res) => {
   } catch (error) {
     return res.status(500).json({ error: 'Internal server error', message: error.message });
   }
-});
+}
+
+app.get('/api/integrations/get-user-maturity', (req, res) => sendUserMaturity(req, res, LAYERS));
+
+// Older integrations: the cloud and code layers in the shape they already parse.
+// They do not know "not applicable", so it is reported as not assessed.
+app.get('/api/integrations/get-user-aws-maturity', (req, res) =>
+  sendUserMaturity(req, res, ['cloud', 'code'], { legacy: true }));
 
 function isValidMaturity(value) {
-  return Number.isInteger(value) && value >= -1 && value <= 5;
+  return Number.isInteger(value) && value >= NOT_APPLICABLE && value <= 5;
 }
 
 app.post('/api/integrations/update-measure', async (req, res) => {
@@ -1981,8 +1693,8 @@ app.post('/api/integrations/update-measure', async (req, res) => {
     if (!record) return;
     const userId = String(record.user_id);
 
-    const { measure_id, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
-    if (!measure_id) {
+    const { measure_id: sentId, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
+    if (!sentId) {
       return res.status(400).json({ error: 'measure_id is required' });
     }
     if ((impact !== undefined && !isValidImpactEffort(impact)) || (effort !== undefined && !isValidImpactEffort(effort))) {
@@ -1990,13 +1702,14 @@ app.post('/api/integrations/update-measure', async (req, res) => {
     }
     for (const value of [initial_maturity, present_maturity, desired_maturity]) {
       if (value !== undefined && !isValidMaturity(value)) {
-        return res.status(400).json({ error: 'Maturity values must be integers from -1 to 5' });
+        return res.status(400).json({ error: 'Maturity values must be integers from -2 to 5' });
       }
     }
 
-    const measure = await pool.query('SELECT measure_id FROM action_items WHERE measure_id = $1', [measure_id]);
-    if (measure.rows.length === 0) {
-      return res.status(404).json({ error: `measure_id '${measure_id}' not found` });
+    // IDs from before the 4C model are translated
+    const measure_id = (await measureIdResolver(pool))(sentId);
+    if (!measure_id) {
+      return res.status(404).json({ error: `measure_id '${sentId}' not found` });
     }
 
     // Preserve fields that were not provided (user override, else default)
@@ -2057,6 +1770,9 @@ app.get(['/', '/index.html'], (req, res, next) => {
   }
   return next();
 });
+
+// The technique pages moved into the app (Attack Simulation, MITRE ATT&CK); old links still exist
+app.get(['/mitre', '/mitre.html', '/mitre/*'], (req, res) => res.redirect('/'));
 
 app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 

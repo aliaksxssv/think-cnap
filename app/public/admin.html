@@ -56,12 +56,6 @@
                     </svg>
                     Measures
                 </button>
-                <button id="tab-mitre" class="admin-tab" onclick="showTab('mitre')">
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
-                    </svg>
-                    MITRE TTP
-                </button>
             </nav>
         </div>
 
@@ -132,11 +126,13 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-1">Filter by Tag</label>
-                        <select id="tag-filter" onchange="filterMeasures()" class="bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
-                            <option value="">All Tags</option>
-                            <option value="aws">AWS</option>
-                            <option value="kubernetes">Kubernetes</option>
+                        <label class="block text-sm font-medium text-gray-300 mb-1">Filter by Layer</label>
+                        <select id="layer-filter" onchange="filterMeasures()" class="bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                            <option value="">All Layers</option>
+                            <option value="cloud">Cloud</option>
+                            <option value="cluster">Cluster</option>
+                            <option value="container">Container</option>
+                            <option value="code">Code</option>
                         </select>
                     </div>
                 </div>
@@ -147,19 +143,6 @@
             </div>
         </div>
 
-        <div id="content-mitre" class="tab-content hidden">
-            <div class="bg-gray-800 rounded-lg shadow-lg p-6">
-                <div class="flex justify-between items-center mb-6">
-                    <h2 class="text-xl font-semibold text-cyan-400">MITRE TTP</h2>
-                    <button onclick="showAddMitreModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors">
-                        Add MITRE TTP
-                    </button>
-                </div>
-                <div id="mitre-table" class="overflow-x-auto">
-                    <!-- MITRE TTP table will be loaded here -->
-                </div>
-            </div>
-        </div>
     </main>
 
     <!-- Modals will be added here dynamically -->
@@ -174,7 +157,7 @@
     </div>
 
     <!-- Scripts -->
-    <script src="auth.js"></script>
+    <script src="auth.js?v=3"></script>
     <script>
         // Escape untrusted values before inserting them into HTML templates (innerHTML).
         function esc(value) {
@@ -186,6 +169,12 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         }
+
+        const LAYER_NAMES = { cloud: 'Cloud', cluster: 'Cluster', container: 'Container', code: 'Code' };
+        const layerOptions = (selected) => Object.entries(LAYER_NAMES)
+            .map(([key, name]) => `<option value="${key}" ${key === selected ? 'selected' : ''}>${name}</option>`).join('');
+        // The same code exists in several layers, so the layer is part of the label
+        const controlLabel = (control) => esc(`${control.code} (${LAYER_NAMES[control.layer]}) - ${control.text}`);
 
         // Admin Panel JavaScript
         class AdminPanel {
@@ -294,9 +283,6 @@
                             break;
                         case 'measures':
                             await this.loadMeasures();
-                            break;
-                        case 'mitre':
-                            await this.loadMitre();
                             break;
                     }
                 } catch (error) {
@@ -442,6 +428,7 @@
                             <tr class="bg-gray-700">
                                 <th class="px-4 py-2 text-left">ID</th>
                                 <th class="px-4 py-2 text-left">Code</th>
+                                <th class="px-4 py-2 text-left">Layer</th>
                                 <th class="px-4 py-2 text-left">Text</th>
                                 <th class="px-4 py-2 text-left">Domain</th>
                                 <th class="px-4 py-2 text-left">Actions</th>
@@ -452,6 +439,7 @@
                                 <tr class="border-b border-gray-600">
                                     <td class="px-4 py-2">${control.id}</td>
                                     <td class="px-4 py-2">${esc(control.code)}</td>
+                                    <td class="px-4 py-2">${esc(LAYER_NAMES[control.layer])}</td>
                                     <td class="px-4 py-2 max-w-xs truncate">${esc(control.text)}</td>
                                     <td class="px-4 py-2">${esc(control.domain_name)}</td>
                                     <td class="px-4 py-2">
@@ -478,7 +466,7 @@
                                 <th class="px-4 py-2 text-left">ID</th>
                                 <th class="px-4 py-2 text-left">Measure ID</th>
                                 <th class="px-4 py-2 text-left w-2/5">Measure</th>
-                                <th class="px-4 py-2 text-left w-48">Linked TTPs</th>
+                                <th class="px-4 py-2 text-left">Layer</th>
                                 <th class="px-4 py-2 text-left w-40">Actions</th>
                             </tr>
                         </thead>
@@ -488,12 +476,7 @@
                                     <td class="px-4 py-2">${measure.id}</td>
                                     <td class="px-4 py-2">${esc(measure.measure_id)}</td>
                                     <td class="px-4 py-2 max-w-sm break-words">${esc(measure.measure)}</td>
-                                    <td class="px-4 py-2">
-                                        ${measure.linked_ttps && measure.linked_ttps.length > 0 
-                                            ? measure.linked_ttps.map(ttp => `<span class="inline-block bg-purple-600 text-white px-2 py-1 rounded text-xs mr-1 mb-1">${esc(ttp.tactic)}: ${esc(ttp.technique)}</span>`).join('')
-                                            : '<span class="text-gray-500 text-xs">No TTPs linked</span>'
-                                        }
-                                    </td>
+                                    <td class="px-4 py-2">${esc(LAYER_NAMES[measure.layer])}</td>
                                     <td class="px-4 py-2 whitespace-nowrap">
                                         <button onclick="editMeasure(${measure.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs mr-2">
                                             Edit
@@ -555,16 +538,16 @@
                 if (controlFilter && this.allControls) {
                     controlFilter.innerHTML = '<option value="">All Controls</option>' +
                         this.allControls.map(control => 
-                            `<option value="${control.id}">${esc(control.code)} - ${esc(control.text)}</option>`
+                            `<option value="${control.id}">${controlLabel(control)}</option>`
                         ).join('');
                 }
                 
-                // Populate tag filter
-                const tagFilter = document.getElementById('tag-filter');
-                if (tagFilter) {
-                    // Restore saved tag filter
-                    if (savedState.tag) {
-                        tagFilter.value = savedState.tag;
+                // Populate layer filter
+                const layerFilter = document.getElementById('layer-filter');
+                if (layerFilter) {
+                    // Restore saved layer filter
+                    if (savedState.layer) {
+                        layerFilter.value = savedState.layer;
                     }
                 }
                 
@@ -577,7 +560,7 @@
                     
                     controlFilter.innerHTML = '<option value="">All Controls</option>' +
                         domainControls.map(control => 
-                            `<option value="${control.id}">${esc(control.code)} - ${esc(control.text)}</option>`
+                            `<option value="${control.id}">${controlLabel(control)}</option>`
                         ).join('');
                 }
                 
@@ -587,56 +570,12 @@
                 }
                 
                 // Apply filters if any are set
-                if (savedState.domain || savedState.control || savedState.tag) {
+                if (savedState.domain || savedState.control || savedState.layer) {
                     // Use setTimeout to ensure DOM is updated
                     setTimeout(() => {
                         filterMeasures();
                     }, 100);
                 }
-            }
-
-            async loadMitre() {
-                const mitreList = await apiCall('/mitre');
-                this.renderMitreTable(mitreList);
-            }
-
-            renderMitreTable(mitreList) {
-                const html = `
-                    <table class="min-w-full table-auto">
-                        <thead>
-                            <tr class="bg-gray-700">
-                                <th class="px-4 py-2 text-left">ID</th>
-                                <th class="px-4 py-2 text-left">Tactic</th>
-                                <th class="px-4 py-2 text-left">Technique</th>
-                                <th class="px-4 py-2 text-left">Examples</th>
-                                <th class="px-4 py-2 text-left">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${mitreList.map(mitre => `
-                                <tr class="border-b border-gray-600">
-                                    <td class="px-4 py-2">${mitre.id}</td>
-                                    <td class="px-4 py-2">${esc(mitre.tactic)}</td>
-                                    <td class="px-4 py-2 max-w-xs truncate">${esc(mitre.technique)}</td>
-                                    <td class="px-4 py-2">
-                                        <button onclick="manageExamples(${mitre.id})" class="bg-purple-600 hover:bg-purple-700 text-white px-2 py-1 rounded text-xs">
-                                            ${mitre.example_count || 0} Examples
-                                        </button>
-                                    </td>
-                                    <td class="px-4 py-2">
-                                        <button onclick="editMitre(${mitre.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs mr-2">
-                                            Edit
-                                        </button>
-                                        <button onclick="deleteMitre(${mitre.id})" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">
-                                            Delete
-                                        </button>
-                                    </td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                `;
-                document.getElementById('mitre-table').innerHTML = html;
             }
 
             showLoading() {
@@ -839,6 +778,13 @@
                         <textarea name="text" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white h-24"></textarea>
                     </div>
                     <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Layer</label>
+                        <select name="layer" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                            <option value="">Select Layer</option>
+                            ${layerOptions()}
+                        </select>
+                    </div>
+                    <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">Domain</label>
                         <select name="domain_id" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                             <option value="">Select Domain</option>
@@ -856,6 +802,7 @@
                 const data = {
                     code: formData.get('code'),
                     text: formData.get('text'),
+                    layer: formData.get('layer'),
                     domain_id: domainId
                 };
                 await apiCall('/controls', 'POST', data);
@@ -883,6 +830,12 @@
                         <textarea name="text" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white h-24">${esc(control.text)}</textarea>
                     </div>
                     <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Layer</label>
+                        <select name="layer" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
+                            ${layerOptions(control.layer)}
+                        </select>
+                    </div>
+                    <div>
                         <label class="block text-sm font-medium text-gray-300 mb-2">Domain</label>
                         <select name="domain_id" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
                             ${domainOptions}
@@ -899,6 +852,7 @@
                 const data = {
                     code: formData.get('code'),
                     text: formData.get('text'),
+                    layer: formData.get('layer'),
                     domain_id: domainId
                 };
                 await apiCall(`/controls/${id}`, 'PUT', data);
@@ -917,204 +871,12 @@
 
 
 
-        // MITRE TTP management functions
-        function showAddMitreModal() {
-            showModal('Add MITRE TTP', `
-                <form id="mitre-form">
-                    <div class="grid grid-cols-1 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Tactic</label>
-                            <input type="text" name="tactic" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white" placeholder="e.g., Defense Evasion">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Technique</label>
-                            <input type="text" name="technique" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white" placeholder="e.g., Disable or Modify Cloud Logs">
-                        </div>
-                    </div>
-                </form>
-            `, async () => {
-                const form = document.getElementById('mitre-form');
-                const formData = new FormData(form);
-                const data = {
-                    tactic: formData.get('tactic'),
-                    technique: formData.get('technique')
-                };
-                await apiCall('/mitre', 'POST', data);
-                await adminPanel.loadMitre(); // Reload MITRE TTP data
-            });
-        }
-
-        async function editMitre(id) {
-            const mitre = await apiCall(`/mitre/${id}`);
-            showModal('Edit MITRE TTP', `
-                <form id="mitre-form">
-                    <div class="grid grid-cols-1 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Tactic</label>
-                            <input type="text" name="tactic" required value="${esc(mitre.tactic)}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Technique</label>
-                            <input type="text" name="technique" required value="${esc(mitre.technique)}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
-                        </div>
-                    </div>
-                </form>
-            `, async () => {
-                const form = document.getElementById('mitre-form');
-                const formData = new FormData(form);
-                const data = {
-                    tactic: formData.get('tactic'),
-                    technique: formData.get('technique')
-                };
-                await apiCall(`/mitre/${id}`, 'PUT', data);
-                await adminPanel.loadMitre(); // Reload MITRE TTP data
-            });
-        }
-
-        async function deleteMitre(id) {
-            if (confirm('Are you sure you want to delete this MITRE TTP? This will also delete all associated examples.')) {
-                try {
-                    await apiCall(`/mitre/${id}`, 'DELETE');
-                    // Reload MITRE TTP list
-                    await window.adminPanel.loadMitre();
-                } catch (error) {
-                    console.error('Error deleting MITRE TTP:', error);
-                    alert('Failed to delete MITRE TTP. Please try again.');
-                }
-            }
-        }
-
-        async function manageExamples(ttpId) {
-            // Close any existing modals first (keep loading overlay)
-            const existingModals = document.querySelectorAll('.fixed.inset-0');
-            existingModals.forEach(modal => {
-                if (modal.id !== 'loading') {
-                    modal.remove();
-                }
-            });
-            
-            const mitre = await apiCall(`/mitre/${ttpId}`);
-            const examples = await apiCall(`/mitre/${ttpId}/examples`);
-            
-            showModal(`Manage Examples: ${esc(mitre.technique)}`, `
-                <div class="mb-4">
-                    <button onclick="addNewExample(${ttpId})" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg">
-                        Add New Example
-                    </button>
-                </div>
-                <div id="examples-list">
-                    ${examples.map(example => `
-                        <div class="bg-gray-700 rounded-lg p-4 mb-4" data-example-id="${example.id}">
-                            <div class="flex justify-between items-start mb-2">
-                                <h4 class="text-lg font-semibold text-green-400">${esc(example.title)}</h4>
-                                <div>
-                                    <button onclick="editExample(${ttpId}, ${example.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs mr-2">
-                                        Edit
-                                    </button>
-                                    <button onclick="deleteExample(${ttpId}, ${example.id})" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">
-                                        Delete
-                                    </button>
-                                </div>
-                            </div>
-                            ${example.description ? `<p class="text-gray-300 mb-3">${esc(example.description)}</p>` : ''}
-                            <div class="text-yellow-400 p-4 rounded-lg font-mono text-sm whitespace-pre-wrap overflow-x-auto border border-gray-400 text-left h-auto min-h-fit flex flex-col justify-start">
-                                <code class="block text-left m-0">${esc(example.code_block)}</code>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            `, null);
-        }
-
-        function addNewExample(ttpId) {
-            showModal('Add New Example', `
-                <form id="example-form">
-                    <div class="grid grid-cols-1 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Title</label>
-                            <input type="text" name="title" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white" placeholder="e.g., AWS CloudTrail">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Description</label>
-                            <textarea name="description" rows="2" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white" placeholder="Optional description"></textarea>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Code Block</label>
-                            <textarea name="code_block" rows="5" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white font-mono" placeholder="$ command here"></textarea>
-                        </div>
-                    </div>
-                </form>
-            `, async () => {
-                const form = document.getElementById('example-form');
-                const formData = new FormData(form);
-                const data = {
-                    title: formData.get('title'),
-                    description: formData.get('description') || null,
-                    code_block: formData.get('code_block')
-                };
-                await apiCall(`/mitre/${ttpId}/examples`, 'POST', data);
-                // Refresh the examples modal and main table
-                await refreshMitreTable();
-                manageExamples(ttpId);
-            });
-        }
-
-        async function editExample(ttpId, exampleId) {
-            const example = await apiCall(`/mitre/${ttpId}/examples/${exampleId}`);
-            showModal('Edit Example', `
-                <form id="example-form">
-                    <div class="grid grid-cols-1 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Title</label>
-                            <input type="text" name="title" required value="${esc(example.title)}" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Description</label>
-                            <textarea name="description" rows="2" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">${esc(example.description || '')}</textarea>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Code Block</label>
-                            <textarea name="code_block" rows="5" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white font-mono">${esc(example.code_block)}</textarea>
-                        </div>
-                    </div>
-                </form>
-            `, async () => {
-                const form = document.getElementById('example-form');
-                const formData = new FormData(form);
-                const data = {
-                    title: formData.get('title'),
-                    description: formData.get('description') || null,
-                    code_block: formData.get('code_block')
-                };
-                await apiCall(`/mitre/${ttpId}/examples/${exampleId}`, 'PUT', data);
-                // Refresh the examples modal and main table
-                await refreshMitreTable();
-                manageExamples(ttpId);
-            });
-        }
-
-        async function deleteExample(ttpId, exampleId) {
-            if (confirm('Are you sure you want to delete this example?')) {
-                await apiCall(`/mitre/${ttpId}/examples/${exampleId}`, 'DELETE');
-                // Refresh the examples modal and main table
-                await refreshMitreTable();
-                manageExamples(ttpId);
-            }
-        }
-
-        // Helper function to refresh MITRE table
-        async function refreshMitreTable() {
-            const mitreList = await apiCall('/mitre');
-            window.adminPanel.renderMitreTable(mitreList);
-        }
-
         // Measure management functions
         async function showAddMeasureModal() {
             const [controls, domains] = await Promise.all([
                 apiCall('/controls'),
                 apiCall('/domains')
             ]);
-            const ttps = await apiCall('/mitre');
             
             showModal('Add Measure', `
                 <form id="measure-form">
@@ -1130,14 +892,6 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Comment</label>
                             <textarea name="comment" rows="2" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white"></textarea>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Tags</label>
-                            <select name="tags" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
-                                <option value="">Select Tag</option>
-                                <option value="aws">AWS</option>
-                                <option value="kubernetes">Kubernetes</option>
-                            </select>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Impact</label>
@@ -1163,20 +917,9 @@
                                 <option value="">Select Control</option>
                                 ${controls.map(control => {
                                     const domain = domains.find(d => d.id === control.domain_id);
-                                    return `<option value="${control.id}">${domain ? esc(domain.name) : 'Unknown'}: ${esc(control.text)}</option>`;
+                                    return `<option value="${control.id}">${domain ? esc(domain.name) : 'Unknown'}: ${controlLabel(control)}</option>`;
                                 }).join('')}
                             </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">MITRE TTPs</label>
-                            <div class="max-h-40 overflow-y-auto border border-gray-600 rounded-lg p-2 bg-gray-700">
-                                ${ttps.map(ttp => `
-                                    <label class="flex items-center space-x-2 p-1 hover:bg-gray-600 rounded">
-                                        <input type="checkbox" name="ttp_ids" value="${ttp.id}" class="text-purple-600">
-                                        <span class="text-sm text-white">${esc(ttp.tactic)}: ${esc(ttp.technique)}</span>
-                                    </label>
-                                `).join('')}
-                            </div>
                         </div>
                     </div>
                 </form>
@@ -1187,17 +930,13 @@
                 if (!Number.isFinite(controlId)) {
                     throw new Error('Please select a control');
                 }
-                const selectedTtps = Array.from(form.querySelectorAll('input[name="ttp_ids"]:checked')).map(cb => parseInt(cb.value));
-                
                 const data = {
                     measure_id: formData.get('measure_id'),
                     measure: formData.get('measure'),
                     comment: formData.get('comment') || '',
-                    tags: formData.get('tags'),
                     impact: formData.get('impact'),
                     effort: formData.get('effort'),
-                    control_id: controlId,
-                    ttp_ids: selectedTtps
+                    control_id: controlId
                 };
                 await apiCall('/measures', 'POST', data);
                 // Reload measures table to show updated data
@@ -1211,7 +950,6 @@
                 apiCall('/controls'),
                 apiCall('/domains')
             ]);
-            const ttps = await apiCall('/mitre');
             
             showModal('Edit Measure', `
                 <form id="measure-form">
@@ -1227,14 +965,6 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Comment</label>
                             <textarea name="comment" rows="2" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">${esc(measure.comment || '')}</textarea>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Tags</label>
-                            <select name="tags" required class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white">
-                                <option value="">Select Tag</option>
-                                <option value="aws" ${measure.tags === 'aws' ? 'selected' : ''}>AWS</option>
-                                <option value="kubernetes" ${measure.tags === 'kubernetes' ? 'selected' : ''}>Kubernetes</option>
-                            </select>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-300 mb-2">Impact</label>
@@ -1260,23 +990,9 @@
                                 <option value="">Select Control</option>
                                 ${controls.map(control => {
                                     const domain = domains.find(d => d.id === control.domain_id);
-                                    return `<option value="${control.id}" ${control.id === measure.control_id ? 'selected' : ''}>${domain ? esc(domain.name) : 'Unknown'}: ${esc(control.text)}</option>`;
+                                    return `<option value="${control.id}" ${control.id === measure.control_id ? 'selected' : ''}>${domain ? esc(domain.name) : 'Unknown'}: ${controlLabel(control)}</option>`;
                                 }).join('')}
                             </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">MITRE TTPs</label>
-                            <div class="max-h-40 overflow-y-auto border border-gray-600 rounded-lg p-2 bg-gray-700">
-                                ${ttps.map(ttp => {
-                                    const isChecked = measure.linked_ttps && measure.linked_ttps.some(linkedTtp => linkedTtp.id === ttp.id);
-                                    return `
-                                        <label class="flex items-center space-x-2 p-1 hover:bg-gray-600 rounded">
-                                            <input type="checkbox" name="ttp_ids" value="${ttp.id}" ${isChecked ? 'checked' : ''} class="text-purple-600">
-                                            <span class="text-sm text-white">${esc(ttp.tactic)}: ${esc(ttp.technique)}</span>
-                                        </label>
-                                    `;
-                                }).join('')}
-                            </div>
                         </div>
                     </div>
                 </form>
@@ -1287,17 +1003,13 @@
                 if (!Number.isFinite(controlId)) {
                     throw new Error('Please select a control');
                 }
-                const selectedTtps = Array.from(form.querySelectorAll('input[name="ttp_ids"]:checked')).map(cb => parseInt(cb.value));
-                
                 const data = {
                     measure_id: formData.get('measure_id'),
                     measure: formData.get('measure'),
                     comment: formData.get('comment') || '',
-                    tags: formData.get('tags'),
                     impact: formData.get('impact'),
                     effort: formData.get('effort'),
-                    control_id: controlId,
-                    ttp_ids: selectedTtps
+                    control_id: controlId
                 };
                 await apiCall(`/measures/${id}`, 'PUT', data);
                 // Reload measures table to show updated data
@@ -1317,12 +1029,12 @@
         function saveFilterState() {
             const domainFilter = document.getElementById('domain-filter');
             const controlFilter = document.getElementById('control-filter');
-            const tagFilter = document.getElementById('tag-filter');
+            const layerFilter = document.getElementById('layer-filter');
             
             const filterState = {
                 domain: domainFilter?.value || '',
                 control: controlFilter?.value || '',
-                tag: tagFilter?.value || ''
+                layer: layerFilter?.value || ''
             };
             
             localStorage.setItem('admin_filter_state', JSON.stringify(filterState));
@@ -1337,7 +1049,7 @@
             } catch (error) {
                 console.warn('Failed to load filter state:', error);
             }
-            return { domain: '', control: '', tag: '' };
+            return { domain: '', control: '', layer: '' };
         }
         
         function onDomainFilterChange() {
@@ -1358,13 +1070,13 @@
                 
                 controlFilter.innerHTML = '<option value="">All Controls</option>' +
                     domainControls.map(control => 
-                        `<option value="${control.id}">${esc(control.code)} - ${esc(control.text)}</option>`
+                        `<option value="${control.id}">${controlLabel(control)}</option>`
                     ).join('');
             } else {
                 // Show all controls when no domain is selected
                 controlFilter.innerHTML = '<option value="">All Controls</option>' +
                     window.adminPanel.allControls.map(control => 
-                        `<option value="${control.id}">${esc(control.code)} - ${esc(control.text)}</option>`
+                        `<option value="${control.id}">${controlLabel(control)}</option>`
                     ).join('');
             }
             
@@ -1376,7 +1088,7 @@
         function filterMeasures() {
             const domainFilter = document.getElementById('domain-filter');
             const controlFilter = document.getElementById('control-filter');
-            const tagFilter = document.getElementById('tag-filter');
+            const layerFilter = document.getElementById('layer-filter');
             
             if (!window.adminPanel.allMeasures) return;
             
@@ -1407,11 +1119,11 @@
                 );
             }
             
-            // Filter by tag
-            if (tagFilter && tagFilter.value) {
-                const selectedTag = tagFilter.value;
+            // Filter by layer
+            if (layerFilter && layerFilter.value) {
+                const selectedLayer = layerFilter.value;
                 filteredMeasures = filteredMeasures.filter(measure => 
-                    measure.tags === selectedTag
+                    measure.layer === selectedLayer
                 );
             }
             
@@ -1425,12 +1137,8 @@
         // Modal utility functions
         function showModal(title, content, onSave) {
             // Close any existing modals first
-            const existingModals = document.querySelectorAll('.fixed.inset-0');
-            existingModals.forEach(modal => {
-                if (modal.id !== 'loading') {
-                    modal.remove();
-                }
-            });
+            const existingModals = document.querySelectorAll('.fixed.inset-0:not(#loading)');
+            existingModals.forEach(modal => modal.remove());
             
             const modal = document.createElement('div');
             modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';

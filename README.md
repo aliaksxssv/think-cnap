@@ -1,15 +1,15 @@
 # ThinkCNAP
 
-ThinkCNAP is a security maturity assessment and attack simulation platform for AWS and Kubernetes. Teams score security measures mapped to MITRE ATT&CK, compare current and desired maturity, and plan improvements. This repository is the self-hosted edition: a Helm chart that runs the app and its PostgreSQL database in your own cluster.
+ThinkCNAP is a security maturity assessment and attack simulation platform for AWS and Kubernetes. Teams score security measures in four layers (Cloud, Cluster, Container, Code), compare current and desired maturity, and plan improvements. This repository is the self-hosted edition: a Helm chart that runs the app and its PostgreSQL database in your own cluster.
 
 ## Features
 
-- **Maturity assessment** for AWS and Kubernetes workloads across 7 security domains, with Initial / Present / Desired scoring, impact and effort, and MITRE ATT&CK links
-- **Attack Simulation**: Helm install guide, a `values.yaml` generator, and a Report view for results sent back by the attack simulation job
-- **Integrations API**: per-user API token for reading and updating AWS maturity data from scripts and agents
+- **Maturity assessment** by the 4C model (Cloud, Cluster, Container, Code) across 7 security domains, with Initial / Present / Desired scoring, impact and effort, and one radar for the overall picture
+- **Attack Simulation**: selected MITRE ATT&CK techniques with example commands, Helm install guide, a `values.yaml` generator, and a Report view for results sent back by the attack simulation job
+- **Integrations API**: per-user API token for reading and updating maturity data from scripts and agents
 - **Mobile app**: phones and tablets get a mobile-optimized PWA automatically
 - **Anonymous mode**: try the assessment without an account (scores stay in the browser)
-- **Admin area** for managing users, domains, controls, measures and MITRE techniques
+- **Admin area** for managing users, domains, controls and measures
 
 ## Application Preview
 
@@ -94,6 +94,16 @@ helm upgrade my-think-cnap think-cnap/think-cnap -n think-cnap -f my-values.yaml
 
 Database migrations run automatically when the app container starts, so existing installs receive new tables and catalog updates (new measures, updated texts) without losing data. Catalog texts you edited in the admin area are not overwritten.
 
+### Upgrading to chart 0.4.0
+
+- **Measures are grouped into four layers**: Cloud, Cluster, Container and Code instead of AWS and Kubernetes. Migration `0012_layers.sql` moves the catalog and keeps all user scores. Your own Kubernetes measures go to the Cluster layer; change the layer of a control in the admin area if needed.
+- **Measure IDs change**, for example `SEC04-BP01-K8S-001` becomes `SEC04-BP01-CLUSTER-001`. The Integrations API still accepts the old IDs but returns the new ones.
+- **One measure is removed**: `SEC01-BP07-K8S-001` merges into the other threat modeling measure, together with its score. It stays if you edited its text.
+- **Code testing is split into three measures**: "Integrate security scanners into CI pipeline" (`SEC11-BP02-AWS-001`) becomes SCA, SAST and DAST (`SEC11-BP02-CODE-001` to `-003`). Its scores are copied to all three; review them after upgrading. If you edited the measure, it stays as it is.
+- "N/A" from earlier versions now reads as "Not assessed". "Not applicable" is a separate state.
+- MITRE ATT&CK techniques are shown on a page under Attack Simulation. Links between measures and techniques, and editing techniques in the admin area, are gone. The old tables stay in the database, but the app no longer reads them.
+- Back up the database before upgrading; the previous version does not know the new measure IDs.
+
 ### Upgrading to chart 0.3.0
 
 - **`secrets.jwtSecret` must be at least 32 characters.** The chart and the app refuse to start with a shorter one. Generate a new value with `openssl rand -base64 48`; all users are signed out once.
@@ -111,14 +121,16 @@ In **Attack Simulation → Settings**, generate a `values.yaml` for the [attack-
 Authenticate with the API token from **Integrations → API Token**:
 
 ```bash
-# Read AWS maturity data
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/integrations/get-user-aws-maturity
+# Read maturity data, all layers (-1 = not assessed, -2 = not applicable)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/integrations/get-user-maturity
 
 # Update a single measure
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"measure_id": "SEC01-BP01-AWS-001", "present_maturity": 2}' \
+  -d '{"measure_id": "SEC01-BP01-CLOUD-001", "present_maturity": 2}' \
   http://localhost:8080/api/integrations/update-measure
 ```
+
+`/api/integrations/get-user-aws-maturity` keeps working for existing scripts: it returns the Cloud and Code layers and reports not applicable as -1.
 
 ## Admin Account
 
