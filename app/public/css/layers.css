@@ -36,15 +36,15 @@ select.is-empty option { color: #fff; }
 .kb-card:hover { background-color: #263244; }
 
 /* Section header above the tabs */
-#section-head { display: flex; align-items: center; gap: 12px; padding-top: 3px; padding-bottom: 14px; }
-.section-icon { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; color: #5BA8D0; background: #1e3a5f; }
-.section-icon svg { width: 17px; height: 17px; overflow: visible; }
-.section-icon path { vector-effect: non-scaling-stroke; stroke-width: 1.6px; }
+#section-head { display: flex; align-items: center; gap: 14px; padding-top: 3px; padding-bottom: 14px; }
+.section-icon { width: 37px; height: 37px; flex-shrink: 0; display: grid; place-items: center; border-radius: 9px; color: #5BA8D0; background: #1e3a5f; }
+.section-icon svg { width: 19.5px; height: 19.5px; overflow: visible; }
+.section-icon path { vector-effect: non-scaling-stroke; stroke-width: 1.8px; }
 /* Name and purpose: together exactly the height of the icon */
-.section-title { flex: 1; min-width: 0; height: 32px; display: flex; flex-direction: column; justify-content: space-between; }
+.section-title { flex: 1; min-width: 0; height: 37px; display: flex; flex-direction: column; justify-content: space-between; }
 .section-title > * { line-height: 1; white-space: nowrap; }
-.section-title h1 { font-size: 1.0625rem; font-weight: 600; color: #F3F4F6; margin-top: -1.5px; }
-.section-title p { overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px; margin-bottom: -3px; font-size: .8125rem; color: #9CA3AF; }
+.section-title h1 { font-size: 1.22rem; font-weight: 600; color: #F3F4F6; margin-top: -1.7px; }
+.section-title p { overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px; margin-bottom: -3px; font-size: .935rem; color: #9CA3AF; }
 .section-progress { width: 260px; flex-shrink: 0; font-size: .875rem; color: #9CA3AF; text-align: right; }
 .section-progress .layer-bar { margin-top: 8px; }
 /* Pages without tabs keep the same line under the header */
