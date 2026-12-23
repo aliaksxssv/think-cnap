@@ -122,6 +122,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
   http://localhost:8080/api/integrations/update-measure
 ```
 
+Maturity values are integers from -2 to 3, `impact` and `effort` are `low`, `medium` or `high`. Fields you leave out keep their value.
+
 `/api/integrations/get-user-aws-maturity` keeps working for existing scripts: it returns the Cloud and Code layers and reports not applicable as -1.
 
 ## Admin Account
