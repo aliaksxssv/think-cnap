@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const { Pool } = require('pg');
 const { waitForDatabase } = require('./database');
 const mailer = require('./mailer');
-const { LAYERS, layerOrder, NOT_ASSESSED, NOT_APPLICABLE, knownMeasureIds } = require('./catalog');
+const { LAYERS, layerOrder, NOT_ASSESSED, NOT_APPLICABLE, knownMeasureIds, parseScores, EMPTY_SCORES } = require('./catalog');
 const { hashPassword, verifyPassword, signJWT, verifyJWT, isValidEmail, ensureAdminUser } = require('./security');
 
 const app = express();
@@ -25,7 +25,6 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD || ''
 });
 
-app.use(express.json({ limit: '5mb' }));
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -41,6 +40,16 @@ app.use((req, res, next) => {
     return res.status(204).end();
   }
   return next();
+});
+
+// A usual report is about 5 KB, all scores of one user about 20 KB
+app.use('/attack-simulation-report', express.json({ limit: '512kb' }));
+app.use(express.json({ limit: '256kb' }));
+app.use((error, req, res, next) => {
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({ error: `Request body is too large (limit ${error.limit / 1024} KB)` });
+  }
+  return res.status(error.status || 400).json({ error: 'Request body must be valid JSON' });
 });
 
 function base64UrlDecode(input) {
@@ -1097,10 +1106,15 @@ app.post('/api/user/:userId/scoring', async (req, res) => {
   if (!auth) return;
 
   // Unknown IDs are skipped: one of them would fail the whole transaction
-  let measures;
+  const measures = new Map();
   try {
     const known = await knownMeasureIds(pool);
-    measures = new Map(Object.entries(req.body?.measures || {}).filter(([id]) => known.has(id)));
+    for (const [measureId, scoring] of Object.entries(req.body?.measures || {})) {
+      if (!known.has(measureId)) continue;
+      const { values, error } = parseScores(scoring);
+      if (error) return res.status(400).json({ error: `${measureId}: ${error}` });
+      measures.set(measureId, { ...EMPTY_SCORES, ...values });
+    }
   } catch (error) {
     return res.status(500).json({ error: 'Failed to save user scoring', message: error.message });
   }
@@ -1132,11 +1146,11 @@ app.post('/api/user/:userId/scoring', async (req, res) => {
           [
             measureId,
             userId.toString(),
-            scoring.impact || 'medium',
-            scoring.effort || 'medium',
-            scoring.initial_maturity ?? -1,
-            scoring.present_maturity ?? -1,
-            scoring.desired_maturity ?? -1
+            scoring.impact,
+            scoring.effort,
+            scoring.initial_maturity,
+            scoring.present_maturity,
+            scoring.desired_maturity
           ]
         );
         results.push({ measureId, operation: 'upserted' });
@@ -1532,7 +1546,7 @@ app.post('/attack-simulation', async (req, res) => {
 app.post('/attack-simulation-report', async (req, res) => {
   try {
     const { token, report } = req.body || {};
-    if (!token) {
+    if (!token || typeof token !== 'string') {
       return res.status(400).json({ error: 'Token is required' });
     }
     if (!report) {
@@ -1675,27 +1689,19 @@ app.get('/api/integrations/get-user-maturity', (req, res) => sendUserMaturity(re
 app.get('/api/integrations/get-user-aws-maturity', (req, res) =>
   sendUserMaturity(req, res, ['cloud', 'code'], { legacy: true }));
 
-function isValidMaturity(value) {
-  return Number.isInteger(value) && value >= NOT_APPLICABLE && value <= 5;
-}
-
 app.post('/api/integrations/update-measure', async (req, res) => {
   try {
     const record = await requireApiToken(getBearerToken(req), res);
     if (!record) return;
     const userId = String(record.user_id);
 
-    const { measure_id, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
+    const { measure_id } = req.body || {};
     if (!measure_id) {
       return res.status(400).json({ error: 'measure_id is required' });
     }
-    if ((impact !== undefined && !isValidImpactEffort(impact)) || (effort !== undefined && !isValidImpactEffort(effort))) {
-      return res.status(400).json({ error: 'impact and effort must be one of: low, medium, high' });
-    }
-    for (const value of [initial_maturity, present_maturity, desired_maturity]) {
-      if (value !== undefined && !isValidMaturity(value)) {
-        return res.status(400).json({ error: 'Maturity values must be integers from -2 to 5' });
-      }
+    const { values, error } = parseScores(req.body);
+    if (error) {
+      return res.status(400).json({ error });
     }
 
     if (!(await knownMeasureIds(pool)).has(measure_id)) {
@@ -1717,15 +1723,7 @@ app.post('/api/integrations/update-measure', async (req, res) => {
       `,
       [userId, measure_id]
     );
-    const current = rows[0] || {};
-
-    const next = {
-      impact: impact ?? current.impact ?? 'medium',
-      effort: effort ?? current.effort ?? 'medium',
-      initial_maturity: initial_maturity ?? current.initial_maturity ?? -1,
-      present_maturity: present_maturity ?? current.present_maturity ?? -1,
-      desired_maturity: desired_maturity ?? current.desired_maturity ?? -1
-    };
+    const next = { ...EMPTY_SCORES, ...rows[0], ...values };
 
     await pool.query(
       `
