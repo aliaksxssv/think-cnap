@@ -134,10 +134,6 @@ spec:
                   key: password
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
-            - name: MIGRATIONS_DIR
-              value: "/migrations"
-            - name: SEED_DATA_DIR
-              value: "/seed-data"
           ports:
             - name: postgres
               containerPort: 5432

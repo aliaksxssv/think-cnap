@@ -2,9 +2,9 @@ const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
 const { Pool } = require('pg');
-const { runMigrations } = require('./migrate');
+const { waitForDatabase } = require('./database');
 const mailer = require('./mailer');
-const { LAYERS, layerOrder, NOT_ASSESSED, NOT_APPLICABLE, measureIdResolver } = require('./catalog');
+const { LAYERS, layerOrder, NOT_ASSESSED, NOT_APPLICABLE, knownMeasureIds } = require('./catalog');
 const { hashPassword, verifyPassword, signJWT, verifyJWT, isValidEmail, ensureAdminUser } = require('./security');
 
 const app = express();
@@ -288,12 +288,10 @@ app.get('/api/controls', async (req, res) => {
         a.id as action_id,
         a.measure_id,
         a.measure,
-        a.comment,
-        m.old_id as previous_id
+        a.comment
       FROM security_domains d
       LEFT JOIN security_controls c ON d.id = c.domain_id
       LEFT JOIN action_items a ON c.id = a.control_id
-      LEFT JOIN measure_id_aliases m ON m.new_id = a.measure_id
       ORDER BY d.id, c.code, ${layerOrder('c.layer')}, c.id, a.measure_id
       `
     );
@@ -322,9 +320,7 @@ app.get('/api/controls', async (req, res) => {
           measure_id: row.measure_id,
           measure: row.measure,
           comment: row.comment || '',
-          layer: row.layer,
-          // ID before the 4C model: lets the client carry over scores kept in the browser
-          previous_id: row.previous_id || undefined
+          layer: row.layer
         });
       }
     }
@@ -1100,15 +1096,11 @@ app.post('/api/user/:userId/scoring', async (req, res) => {
   const auth = await requireAuth(req, res, userId);
   if (!auth) return;
 
-  // Scores by current measure ID. Unknown IDs are skipped: one of them would fail the whole transaction.
-  // If both the old and the new ID of a measure are sent, the new one wins.
-  const measures = new Map();
+  // Unknown IDs are skipped: one of them would fail the whole transaction
+  let measures;
   try {
-    const resolveId = await measureIdResolver(pool);
-    for (const [sentId, scoring] of Object.entries(req.body?.measures || {})) {
-      const measureId = resolveId(sentId);
-      if (measureId && (sentId === measureId || !measures.has(measureId))) measures.set(measureId, scoring);
-    }
+    const known = await knownMeasureIds(pool);
+    measures = new Map(Object.entries(req.body?.measures || {}).filter(([id]) => known.has(id)));
   } catch (error) {
     return res.status(500).json({ error: 'Failed to save user scoring', message: error.message });
   }
@@ -1693,8 +1685,8 @@ app.post('/api/integrations/update-measure', async (req, res) => {
     if (!record) return;
     const userId = String(record.user_id);
 
-    const { measure_id: sentId, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
-    if (!sentId) {
+    const { measure_id, impact, effort, initial_maturity, present_maturity, desired_maturity } = req.body || {};
+    if (!measure_id) {
       return res.status(400).json({ error: 'measure_id is required' });
     }
     if ((impact !== undefined && !isValidImpactEffort(impact)) || (effort !== undefined && !isValidImpactEffort(effort))) {
@@ -1706,10 +1698,8 @@ app.post('/api/integrations/update-measure', async (req, res) => {
       }
     }
 
-    // IDs from before the 4C model are translated
-    const measure_id = (await measureIdResolver(pool))(sentId);
-    if (!measure_id) {
-      return res.status(404).json({ error: `measure_id '${sentId}' not found` });
+    if (!(await knownMeasureIds(pool)).has(measure_id)) {
+      return res.status(404).json({ error: `measure_id '${measure_id}' not found` });
     }
 
     // Preserve fields that were not provided (user override, else default)
@@ -1771,16 +1761,13 @@ app.get(['/', '/index.html'], (req, res, next) => {
   return next();
 });
 
-// The technique pages moved into the app (Attack Simulation, MITRE ATT&CK); old links still exist
-app.get(['/mitre', '/mitre.html', '/mitre/*'], (req, res) => res.redirect('/'));
-
 app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
 app.get('*', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
-runMigrations(pool)
+waitForDatabase(pool)
   .then(() => ensureAdminUser(pool))
   .then(() => {
     app.listen(PORT, () => {
@@ -1788,6 +1775,6 @@ runMigrations(pool)
     });
   })
   .catch(error => {
-    console.error('Startup failed (migrations / admin bootstrap):', error);
+    console.error('Startup failed (database / admin bootstrap):', error);
     process.exit(1);
   });

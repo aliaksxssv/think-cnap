@@ -13,9 +13,6 @@ RUN npm ci --omit=dev
 # Copy application files from app source
 COPY app/ .
 
-# SQL migrations applied by the app on start (upgrades of existing databases)
-COPY sql/migrations/ ./sql/migrations/
-
 # Inject environment variables into HTML files
 # Note: Environment variables will be injected at runtime via entrypoint script
 # For now, we'll use a build-time replacement if GOOGLE_CLIENT_ID is available
