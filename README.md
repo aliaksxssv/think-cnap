@@ -99,6 +99,7 @@ Database migrations run automatically when the app container starts, so existing
 - **Measures are grouped into four layers**: Cloud, Cluster, Container and Code instead of AWS and Kubernetes. Migration `0012_layers.sql` moves the catalog and keeps all user scores. Your own Kubernetes measures go to the Cluster layer; change the layer of a control in the admin area if needed.
 - **Measure IDs change**, for example `SEC04-BP01-K8S-001` becomes `SEC04-BP01-CLUSTER-001`. The Integrations API still accepts the old IDs but returns the new ones.
 - **One measure is removed**: `SEC01-BP07-K8S-001` merges into the other threat modeling measure, together with its score. It stays if you edited its text.
+- **Code testing is split into three measures**: "Integrate security scanners into CI pipeline" (`SEC11-BP02-AWS-001`) becomes SCA, SAST and DAST (`SEC11-BP02-CODE-001` to `-003`). Its scores are copied to all three; review them after upgrading. If you edited the measure, it stays as it is.
 - "N/A" from earlier versions now reads as "Not assessed". "Not applicable" is a separate state.
 - MITRE ATT&CK techniques are shown on a page under Attack Simulation. Links between measures and techniques, and editing techniques in the admin area, are gone. The old tables stay in the database, but the app no longer reads them.
 - Back up the database before upgrading; the previous version does not know the new measure IDs.
