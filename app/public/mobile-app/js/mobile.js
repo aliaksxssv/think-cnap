@@ -20,7 +20,7 @@ class MobileApp {
     this.charts = {};
     this.config = null;
     this.scoring = null;
-    this.selectedTags = ['aws']; // Only AWS selected by default (radio button behavior)
+    this.selectedTags = ['cloud']; // Layer open in Assessment
     this.touchStartX = 0;
     this.touchStartY = 0;
     this.isDragging = false;
@@ -726,23 +726,6 @@ class MobileApp {
     carousel.style.transform = `translateX(${translateX}%)`;
     
     // Update slide visibility for performance
-    this.updateSlideVisibility();
-  }
-
-  updateSlideVisibility() {
-    const awsSlide = document.getElementById('aws-slide');
-    const kubernetesSlide = document.getElementById('kubernetes-slide');
-    
-    // Show only the selected platform slide (radio button behavior)
-    const selectedPlatform = this.selectedTags[0];
-    
-    if (selectedPlatform === 'aws') {
-      awsSlide.style.display = 'flex';
-      kubernetesSlide.style.display = 'none';
-    } else if (selectedPlatform === 'kubernetes') {
-      awsSlide.style.display = 'none';
-      kubernetesSlide.style.display = 'flex';
-    }
   }
 
   getActiveSlideCount() {
@@ -750,112 +733,8 @@ class MobileApp {
     return 1;
   }
 
-  checkAndShowUndefinedScores() {
-    console.log('🔍 Checking for undefined measures...');
-    
-    if (!this.scoring || !this.scoring.measures) {
-      console.log('📊 No scoring data available');
-      this.hideUndefinedScoresWarning();
-      return;
-    }
-
-    let hasUndefinedScores = false;
-    const undefinedMeasures = [];
-
-    // Check all measures for undefined maturity values (-1)
-    for (const [measureId, measureData] of Object.entries(this.scoring.measures)) {
-      if (measureData) {
-        const hasUndefinedMaturity = 
-          measureData.initial_maturity === -1 || 
-          measureData.present_maturity === -1 || 
-          measureData.desired_maturity === -1;
-        
-        if (hasUndefinedMaturity) {
-          hasUndefinedScores = true;
-          undefinedMeasures.push(measureId);
-        }
-      }
-    }
-
-    console.log('🔍 Undefined scores check:', {
-      hasUndefinedScores,
-      undefinedMeasuresCount: undefinedMeasures.length,
-      undefinedMeasures: undefinedMeasures.slice(0, 5) // Show first 5 for debugging
-    });
-
-    if (hasUndefinedScores) {
-      this.showUndefinedScoresWarning(undefinedMeasures.length);
-    } else {
-      this.hideUndefinedScoresWarning();
-    }
-  }
-
-  showUndefinedScoresWarning(count) {
-    console.log(`⚠️ Showing undefined measures warning for ${count} measures`);
-    
-    // Remove existing warning if any
-    this.hideUndefinedScoresWarning();
-    
-    // Create warning element
-    const warningElement = document.createElement('div');
-    warningElement.id = 'undefined-scores-warning';
-    warningElement.className = 'bg-yellow-900 border border-yellow-600 text-yellow-200 px-4 py-3 mx-4 mb-4 rounded-lg flex items-center space-x-2';
-    warningElement.innerHTML = `
-      <svg class="w-5 h-5 text-yellow-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-        <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
-      </svg>
-      <span class="text-sm font-medium">⚠️ Not Applicable scores</span>
-      <span class="text-xs text-yellow-300">(${count} measure${count !== 1 ? 's' : ''} excluded from assessment)</span>
-    `;
-    
-    // Insert warning after tag selection section
-    const tagSelection = document.querySelector('.tag-selection-section');
-    if (tagSelection) {
-      tagSelection.insertAdjacentElement('afterend', warningElement);
-    }
-  }
-
-  hideUndefinedScoresWarning() {
-    const existingWarning = document.getElementById('undefined-scores-warning');
-    if (existingWarning) {
-      existingWarning.remove();
-    }
-  }
-
   isMeasureForSelectedPlatform(measure) {
-    // Use the tags field from the database (same as desktop app)
-    const measureTag = measure.tags;
-    
-    if (!measureTag) {
-      console.log(`📱 Measure ${measure.measure_id} has no tags, excluding it`);
-      return false;
-    }
-    
-    // Check if the measure belongs to any of the selected platforms
-    const isForSelectedPlatform = this.selectedTags.includes(measureTag);
-    console.log(`📱 Platform filtering: ${measure.measure_id} -> ${measureTag}, selectedTags: [${this.selectedTags.join(', ')}], included: ${isForSelectedPlatform}`);
-    return isForSelectedPlatform;
-  }
-
-  // Helper function to check if a measure has undefined values
-  hasUndefinedValues(measureId) {
-    // For authenticated users, check the scoring data structure
-    const scoring = this.scoring?.measures?.[measureId];
-    
-    // If no scoring data exists for this measure, consider it undefined
-    if (!scoring) {
-      return true;
-    }
-    
-    return scoring.initial_maturity === undefined || 
-           scoring.present_maturity === undefined || 
-           scoring.desired_maturity === undefined ||
-           scoring.initial_maturity === 'undefined' ||
-           scoring.present_maturity === 'undefined' ||
-           scoring.desired_maturity === 'undefined' ||
-           scoring.initial_maturity === -1 ||
-           scoring.present_maturity === -1 ||
-           scoring.desired_maturity === -1;
+    return this.selectedTags.includes(measure.layer);
   }
 
   // Helper function to convert impact/effort to numeric values
@@ -866,109 +745,11 @@ class MobileApp {
     return 0; // undefined or invalid
   }
 
-  getUndefinedMeasuresCountForDomain(domainId) {
-    let undefinedCount = 0;
-    
-    // Get all measures for this domain
-    const domain = this.config?.security_domains?.find(d => (d.id || this.config.security_domains.indexOf(d)) === domainId);
-    if (!domain || !domain.security_controls) {
-      return 0;
-    }
-
-    // Check all measures in all controls of this domain
-    for (const control of domain.security_controls) {
-      if (control.action_items) {
-        for (const measure of control.action_items) {
-          // Only count measures that belong to selected platform(s)
-          if (!this.isMeasureForSelectedPlatform(measure)) {
-            continue;
-          }
-          
-          // Check if this measure has at least one undefined maturity field
-          // For authenticated users, check the scoring data structure
-          let hasUndefinedMaturity = false;
-          const measureId = measure.measure_id;
-          const measureData = this.scoring?.measures?.[measureId];
-          
-          if (measureData) {
-            hasUndefinedMaturity = 
-              measureData.initial_maturity === -1 || 
-              measureData.present_maturity === -1 || 
-              measureData.desired_maturity === -1 ||
-              measureData.initial_maturity === 'undefined' || 
-              measureData.present_maturity === 'undefined' || 
-              measureData.desired_maturity === 'undefined';
-          } else {
-            // If no scoring data exists for this measure, consider it undefined
-            hasUndefinedMaturity = true;
-          }
-          
-          if (hasUndefinedMaturity) {
-            undefinedCount++;
-          }
-        }
-      }
-    }
-
-    return undefinedCount;
-  }
-
-  getUndefinedMeasuresCountForControl(controlId) {
-    let undefinedCount = 0;
-    
-    // Find the control in all domains
-    for (const domain of this.config?.security_domains || []) {
-      if (domain.security_controls) {
-        const control = domain.security_controls.find(c => 
-          c.id === controlId || 
-          c.control_id === controlId || 
-          c.code === controlId
-        );
-        
-        if (control && control.action_items) {
-          // Check all measures in this control
-          for (const measure of control.action_items) {
-            // Only count measures that belong to selected platform(s)
-            if (!this.isMeasureForSelectedPlatform(measure)) {
-              continue;
-            }
-            
-            // Check if this measure has at least one undefined maturity field
-            // For authenticated users, check the scoring data structure
-            let hasUndefinedMaturity = false;
-            const measureId = measure.measure_id;
-            const measureData = this.scoring?.measures?.[measureId];
-            
-            if (measureData) {
-              hasUndefinedMaturity = 
-                measureData.initial_maturity === -1 || 
-                measureData.present_maturity === -1 || 
-                measureData.desired_maturity === -1 ||
-                measureData.initial_maturity === 'undefined' || 
-                measureData.present_maturity === 'undefined' || 
-                measureData.desired_maturity === 'undefined';
-            } else {
-              // If no scoring data exists for this measure, consider it undefined
-              hasUndefinedMaturity = true;
-            }
-            
-            if (hasUndefinedMaturity) {
-              undefinedCount++;
-            }
-          }
-          break; // Found the control, no need to continue searching
-        }
-      }
-    }
-
-    return undefinedCount;
-  }
-
   updateChartData() {
     console.log('📊 Updating chart data...');
     
     // Only one platform can be selected at a time (radio button behavior)
-    const selectedPlatform = this.selectedTags[0]; // Get the single selected platform
+    const selectedPlatform = 'overall'; // Get the single selected platform
     
     if (selectedPlatform && this.charts[selectedPlatform]) {
       const chartData = this.getChartData(selectedPlatform);
@@ -978,6 +759,7 @@ class MobileApp {
         console.log(`📊 Updated chart data for ${selectedPlatform}`);
       }
     }
+    this.renderLayers();
   }
 
   initializeCharts() {
@@ -1015,29 +797,25 @@ class MobileApp {
     // Only one platform can be selected at a time (radio button behavior)
     const selectedPlatform = this.selectedTags[0]; // Get the single selected platform
     
-    if (selectedPlatform === 'aws') {
-      this.updateChartTitles('AWS', 'AWS');
-      this.initializeChart('aws');
-    } else if (selectedPlatform === 'kubernetes') {
-      this.updateChartTitles('Kubernetes', 'Kubernetes');
-      this.initializeChart('kubernetes');
-    }
+    this.initializeChart('overall');
+    this.renderLayers();
     
     console.log('✅ Mobile charts initialized');
   }
 
-  updateChartTitles(awsTitle, kubernetesTitle) {
-    // Update AWS chart title
-    const awsTitleElement = document.querySelector('#aws-slide h3');
-    if (awsTitleElement) {
-      awsTitleElement.textContent = awsTitle;
-    }
-    
-    // Update Kubernetes chart title
-    const kubernetesTitleElement = document.querySelector('#kubernetes-slide h3');
-    if (kubernetesTitleElement) {
-      kubernetesTitleElement.textContent = kubernetesTitle;
-    }
+  renderLayers() {
+    const el = document.getElementById('mobile-layers');
+    if (el && this.config) el.innerHTML = layersHtml(layerProgress(this.config, this.scoring));
+    document.querySelectorAll('#layer-switch button').forEach(b => {
+      const on = b.dataset.openLayer === this.selectedTags[0];
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
+    });
+  }
+
+  openLayer(layer) {
+    this.selectedTags = [layer];
+    this.showView('domains');
+    this.renderLayers();
   }
 
   destroyAllCharts() {
@@ -1059,8 +837,7 @@ class MobileApp {
   }
 
   initializeChart(platform) {
-    // For combined chart, use the AWS canvas as the primary canvas
-    const canvasId = platform === 'combined' ? 'radar-aws' : `radar-${platform}`;
+    const canvasId = `radar-${platform}`;
     const canvas = document.getElementById(canvasId);
     if (!canvas) {
       console.error(`❌ Canvas not found for ${platform} (using ${canvasId})`);
@@ -1384,7 +1161,7 @@ class MobileApp {
     const filteredDomains = domains.filter(domain => {
       return domain.security_controls?.some(control =>
         control.action_items?.some(item => 
-          this.isMeasureForSelectedPlatform(item)
+          true
         )
       );
     });
@@ -1439,7 +1216,7 @@ class MobileApp {
       if (!control.action_items) return;
       
       control.action_items.forEach(item => {
-        if (!this.isMeasureForSelectedPlatform(item)) return;
+        if (!true) return;
         
         // Get impact and effort values
         const impact = this.getImpactEffortValue(item.impact);
@@ -1451,9 +1228,9 @@ class MobileApp {
         // Check if this measure has ALL scores defined AND none are "Not Applicable" (-1)
         // If ANY maturity value is -1, the entire measure is excluded from assessment
         const hasAllScoresDefined = 
-          item.initial_maturity !== undefined && item.initial_maturity !== -1 && item.initial_maturity !== 'undefined' &&
-          item.present_maturity !== undefined && item.present_maturity !== -1 && item.present_maturity !== 'undefined' &&
-          item.desired_maturity !== undefined && item.desired_maturity !== -1 && item.desired_maturity !== 'undefined';
+          item.initial_maturity !== undefined && item.initial_maturity >= 0 && item.initial_maturity !== 'undefined' &&
+          item.present_maturity !== undefined && item.present_maturity >= 0 && item.present_maturity !== 'undefined' &&
+          item.desired_maturity !== undefined && item.desired_maturity >= 0 && item.desired_maturity !== 'undefined';
         
         // Only include measures that are fully applicable
         if (hasAllScoresDefined) {
@@ -1501,7 +1278,7 @@ class MobileApp {
       
       control.action_items.forEach(item => {
         // Only include measures for selected platforms
-        if (!this.isMeasureForSelectedPlatform(item)) return;
+        if (!true) return;
         
         // Get impact and effort values
         const impact = this.getImpactEffortValue(item.impact);
@@ -1513,9 +1290,9 @@ class MobileApp {
         // Check if this measure has ALL scores defined AND none are "Not Applicable" (-1)
         // If ANY maturity value is -1, the entire measure is excluded from assessment
         const hasAllScoresDefined = 
-          item.initial_maturity !== undefined && item.initial_maturity !== -1 && item.initial_maturity !== 'undefined' &&
-          item.present_maturity !== undefined && item.present_maturity !== -1 && item.present_maturity !== 'undefined' &&
-          item.desired_maturity !== undefined && item.desired_maturity !== -1 && item.desired_maturity !== 'undefined';
+          item.initial_maturity !== undefined && item.initial_maturity >= 0 && item.initial_maturity !== 'undefined' &&
+          item.present_maturity !== undefined && item.present_maturity >= 0 && item.present_maturity !== 'undefined' &&
+          item.desired_maturity !== undefined && item.desired_maturity >= 0 && item.desired_maturity !== 'undefined';
         
         // Only include measures that are fully applicable
         if (hasAllScoresDefined) {
@@ -1748,25 +1525,7 @@ class MobileApp {
   }
 
   updateTagSelection() {
-    const awsRadio = document.getElementById('tag-aws');
-    const kubernetesRadio = document.getElementById('tag-kubernetes');
-    
-    // Temporarily disable event listeners to prevent double chart initialization
-    this.isInitializing = true;
-    
-    // Update radio button states based on selected platform
-    const selectedPlatform = this.selectedTags[0];
-    if (awsRadio) awsRadio.checked = selectedPlatform === 'aws';
-    if (kubernetesRadio) kubernetesRadio.checked = selectedPlatform === 'kubernetes';
-    
-    this.updateSlideVisibility();
-    
-    // Reset to first slide since we only have one active slide
-    this.currentSlide = 0;
-    this.updateCarouselPosition();
-    
-    // Re-enable event listeners
-    this.isInitializing = false;
+    this.renderLayers();
   }
 
   updateOverallProgress() {
@@ -1811,8 +1570,7 @@ class MobileApp {
     document.getElementById('email-signup-form')?.addEventListener('submit', this.handleEmailSignup.bind(this));
     
     // Tag selection
-    document.getElementById('tag-aws')?.addEventListener('change', this.handleTagChange.bind(this));
-    document.getElementById('tag-kubernetes')?.addEventListener('change', this.handleTagChange.bind(this));
+    for (const id of ['mobile-layers', 'layer-switch']) onLayerClick(document.getElementById(id), layer => this.openLayer(layer));
     
     // Navigation
     document.getElementById('nav-dashboard')?.addEventListener('click', () => this.showView('dashboard'));
@@ -1947,51 +1705,6 @@ class MobileApp {
     }
   }
 
-  handleTagChange(e) {
-    const tag = e.target.value;
-    const isChecked = e.target.checked;
-    
-    console.log('📱 Platform change event:', { tag, isChecked, currentSelectedTags: [...this.selectedTags] });
-    
-    // Skip if we're in the middle of initialization to prevent double chart loading
-    if (this.isInitializing) {
-      console.log('📱 Skipping tag change during initialization');
-      return;
-    }
-    
-    if (isChecked) {
-      // Radio button selected - set only this platform
-      this.selectedTags = [tag];
-    } else {
-      // This shouldn't happen with radio buttons, but handle gracefully
-      console.log('📱 Radio button unchecked - this should not happen');
-      return;
-    }
-    
-    console.log('📱 After update - selectedTags:', [...this.selectedTags]);
-    
-    console.log('📱 Proceeding with UI updates...');
-    
-    // Update UI
-    this.updateSlideVisibility();
-    this.initializeCharts();
-    
-    // Update undefined measures warnings for domains and controls
-    if (!document.getElementById('domains-view')?.classList.contains('hidden')) {
-      console.log('📱 Updating domains view...');
-      this.loadDomains();
-    }
-    if (!document.getElementById('controls-list')?.classList.contains('hidden')) {
-      console.log('📱 Updating controls view...');
-      this.loadControls(this.currentDomainId);
-    }
-    
-    // Reset slide position if needed
-    if (this.currentSlide >= this.getActiveSlideCount()) {
-      this.currentSlide = 0;
-      this.updateCarouselPosition();
-    }
-  }
 
   showView(viewName) {
     // Update navigation
@@ -2194,16 +1907,16 @@ class MobileApp {
     console.log('📱 Updating measures header for control:', controlId);
     
     // Find the control name using the same logic as loadMeasures
-    let controlName = 'Control Name';
+    let controlName = 'Control Name', code = '';
     if (this.config && this.config.security_domains) {
       for (const domain of this.config.security_domains) {
         if (domain.security_controls) {
           const control = domain.security_controls.find(c => {
             const cId = c.id || c.control_id || c.code;
-            return cId === controlId;
+            return String(cId) === String(controlId);
           });
           if (control) {
-            controlName = control.name || control.text || controlId;
+            controlName = control.name || control.text || controlId; code = control.code;
             break;
           }
         }
@@ -2213,7 +1926,7 @@ class MobileApp {
     // Update the measures header control name with ID
     const controlNameElement = document.getElementById('measures-control-name');
     if (controlNameElement) {
-      controlNameElement.textContent = `${controlId}: ${controlName}`;
+      controlNameElement.textContent = `${code}: ${controlName}`;
     }
     
     console.log('📱 Updated measures header with control:', controlName);
@@ -2229,6 +1942,11 @@ class MobileApp {
     }
     
     console.log('📱 Updated measure details header with measure:', measureName);
+  }
+
+  progressLine(controls) {
+    const p = countStates((controls || []).flatMap(c => c.action_items || []).filter(m => this.isMeasureForSelectedPlatform(m)), this.scoring);
+    return `<div class="mt-2 flex items-center gap-3 text-xs text-gray-400"><span style="width:88px">${layerBar(p)}</span><span>${progressText(p).replace(' measures', '')}</span></div>`;
   }
 
   loadDomains() {
@@ -2297,26 +2015,14 @@ class MobileApp {
         `;
       }
       
-      // Get undefined measures count for this domain (skip for test domains)
-      const undefinedCount = domain.id && domain.id.startsWith('test-') ? 0 : this.getUndefinedMeasuresCountForDomain(domainId);
-      console.log(`📱 Domain ${domain.name}: ${undefinedCount} undefined measures`);
-      
-      // Create Not Applicable measures warning if there are any
-      const undefinedWarning = undefinedCount > 0 ? `
-        <div class="mt-2 flex items-center space-x-2 text-yellow-400 text-xs">
-          <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
-          </svg>
-          <span>${undefinedCount} Not applicable measure${undefinedCount !== 1 ? 's' : ''}</span>
-        </div>
-      ` : '';
+      const undefinedWarn = this.progressLine(domain.security_controls);
       
       return `
         <div class="bg-gray-800 rounded-lg p-3 cursor-pointer hover:bg-gray-700 transition-colors" 
              onclick="mobileApp.showControlsList('${domainId}')">
           <h3 class="text-base font-semibold text-cyan-300 mb-1">${escapeHtml(domain.name)}</h3>
           <p class="text-xs text-gray-400">${escapeHtml(domain.description || '')}</p>
-          ${undefinedWarning}
+          ${undefinedWarn}
         </div>
       `;
     }).join('');
@@ -2449,27 +2155,15 @@ class MobileApp {
       
       console.log(`📱 Control ${index}: id=${controlId}, name=${controlName}`);
       
-      // Get undefined measures count for this control
-      const undefinedCount = this.getUndefinedMeasuresCountForControl(controlId);
-      console.log(`📱 Control ${controlName}: ${undefinedCount} undefined measures`);
-      
-      // Create Not Applicable measures warning if there are any
-      const undefinedWarning = undefinedCount > 0 ? `
-        <div class="mt-2 flex items-center space-x-2 text-yellow-400 text-xs">
-          <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
-          </svg>
-          <span>${undefinedCount} Not applicable measure${undefinedCount !== 1 ? 's' : ''}</span>
-        </div>
-      ` : '';
+      const undefinedWarn = this.progressLine([control]);
       
       return `
         <div class="bg-gray-800 rounded-lg p-3 cursor-pointer hover:bg-gray-700 transition-colors" 
              onclick="mobileApp.showMeasuresList('${controlId}')">
-          <h3 class="text-base font-semibold text-cyan-300 mb-1">${controlName}</h3>
-          <p class="text-xs text-gray-500 mb-2">${controlId}</p>
+          <h3 class="text-base font-semibold text-cyan-300 mb-1">${escapeHtml(controlName)}</h3>
+          <p class="text-xs text-gray-500 mb-2">${control.code}</p>
           <p class="text-xs text-gray-400">${controlDescription}</p>
-          ${undefinedWarning}
+          ${undefinedWarn}
         </div>
       `;
     }).join('');
@@ -2510,7 +2204,7 @@ class MobileApp {
       
       control = domain.security_controls?.find((c, index) => {
         const cId = c.id || c.control_id || c.code || index;
-        return cId === controlId;
+        return String(cId) === String(controlId);
       });
       if (control) {
         break;
@@ -2532,7 +2226,7 @@ class MobileApp {
     console.log(`📱 Filtered measures (${filteredMeasures.length}):`, filteredMeasures.map(m => ({
       measure_id: m.measure_id,
       measure: m.measure,
-      tags: m.tags
+      layer: m.layer
     })));
     
     if (filteredMeasures.length === 0) {
@@ -2567,11 +2261,8 @@ class MobileApp {
       
       console.log(`📱 Measure ${index}: name=${measureName}, id=${measureId}`);
       
-      // Check for undefined values using helper function
-      const hasUndefinedValues = this.hasUndefinedValues(measureId);
-      
       return `
-        <div class="bg-gray-800 rounded-lg p-3 cursor-pointer hover:bg-gray-700 transition-colors" 
+        <div class="bg-gray-800 rounded-lg p-3 cursor-pointer hover:bg-gray-700 transition-colors" data-state="${measureState(this.scoring?.measures?.[measureId])}"
              onclick="mobileApp.showMeasureDetail('${measureId}')">
           <div class="flex justify-between items-start mb-1">
             <h3 class="text-base font-semibold text-cyan-300 flex-1">${escapeHtml(measureName)}</h3>
@@ -2579,11 +2270,7 @@ class MobileApp {
           <div class="text-xs text-gray-400 mb-1">
             ${measureId}
           </div>
-          ${hasUndefinedValues ? `
-            <div class="text-xs text-yellow-400 bg-yellow-900/20 border border-yellow-400/30 rounded px-2 py-1">
-              ⚠️ Not applicable. Excluded from assessment.
-            </div>
-          ` : ''}
+          <div class="mt-2">${stateBadge(this.scoring?.measures?.[measure.measure_id])}</div>
         </div>
       `;
     }).join('');
@@ -2628,20 +2315,13 @@ class MobileApp {
       </div>
     `;
 
-    // Check if this measure has undefined values
-    const hasUndefinedValues = this.hasUndefinedValues(measure.measure_id);
-    
     // Create the detailed view HTML (inside grid)
     const detailHTML = `
       <div class="bg-gray-800 rounded-lg p-3">
         <div class="mb-3 pb-3 border-b border-gray-600">
           <label class="block text-sm font-bold text-gray-300 mb-1">Tips and Tricks</label>
-          <p class="text-sm text-gray-400 whitespace-pre-wrap">${measureDescription || 'TBD'}</p>
-          ${hasUndefinedValues ? `
-            <div class="mt-2 text-xs text-yellow-400 bg-yellow-900/20 border border-yellow-400/30 rounded px-2 py-1">
-              ⚠️ Not applicable. Excluded from assessment.
-            </div>
-          ` : ''}
+          <p class="text-sm text-gray-400 whitespace-pre-wrap">${escapeHtml(measureDescription || 'TBD')}</p>
+          <div class="mt-2">${stateBadge(this.scoring?.measures?.[measure.measure_id])}</div>
         </div>
         
         <div class="space-y-4">
@@ -2669,11 +2349,12 @@ class MobileApp {
             <label class="block text-sm font-bold text-gray-300 mb-1">Initial Maturity</label>
             <select class="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white" 
                     onchange="mobileApp.updateMeasure('${measure.measure_id}', 'initial_maturity', this.value)">
-              <option value="undefined" ${scoring.initial_maturity === -1 || scoring.initial_maturity === undefined ? 'selected' : ''}>Not Applicable</option>
+              <option value="undefined" ${scoring.initial_maturity === -1 || scoring.initial_maturity === undefined ? 'selected' : ''}>Not assessed</option>
               <option value="no_adoption" ${scoring.initial_maturity === 0 ? 'selected' : ''}>No Adoption</option>
               <option value="low_adoption" ${scoring.initial_maturity === 1 ? 'selected' : ''}>Low Adoption</option>
               <option value="medium_adoption" ${scoring.initial_maturity === 2 ? 'selected' : ''}>Medium Adoption</option>
               <option value="high_adoption" ${scoring.initial_maturity === 3 ? 'selected' : ''}>High Adoption</option>
+              <option value="not_applicable" ${scoring.initial_maturity === -2 ? 'selected' : ''}>Not applicable</option>
             </select>
           </div>
           
@@ -2681,11 +2362,12 @@ class MobileApp {
             <label class="block text-sm font-bold text-gray-300 mb-1">Present Maturity</label>
             <select class="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white" 
                     onchange="mobileApp.updateMeasure('${measure.measure_id}', 'present_maturity', this.value)">
-              <option value="undefined" ${scoring.present_maturity === -1 || scoring.present_maturity === undefined ? 'selected' : ''}>Not Applicable</option>
+              <option value="undefined" ${scoring.present_maturity === -1 || scoring.present_maturity === undefined ? 'selected' : ''}>Not assessed</option>
               <option value="no_adoption" ${scoring.present_maturity === 0 ? 'selected' : ''}>No Adoption</option>
               <option value="low_adoption" ${scoring.present_maturity === 1 ? 'selected' : ''}>Low Adoption</option>
               <option value="medium_adoption" ${scoring.present_maturity === 2 ? 'selected' : ''}>Medium Adoption</option>
               <option value="high_adoption" ${scoring.present_maturity === 3 ? 'selected' : ''}>High Adoption</option>
+              <option value="not_applicable" ${scoring.present_maturity === -2 ? 'selected' : ''}>Not applicable</option>
             </select>
           </div>
           
@@ -2693,11 +2375,12 @@ class MobileApp {
             <label class="block text-sm font-bold text-gray-300 mb-1">Desired Maturity</label>
             <select class="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white" 
                     onchange="mobileApp.updateMeasure('${measure.measure_id}', 'desired_maturity', this.value)">
-              <option value="undefined" ${scoring.desired_maturity === -1 || scoring.desired_maturity === undefined ? 'selected' : ''}>Not Applicable</option>
+              <option value="undefined" ${scoring.desired_maturity === -1 || scoring.desired_maturity === undefined ? 'selected' : ''}>Not assessed</option>
               <option value="no_adoption" ${scoring.desired_maturity === 0 ? 'selected' : ''}>No Adoption</option>
               <option value="low_adoption" ${scoring.desired_maturity === 1 ? 'selected' : ''}>Low Adoption</option>
               <option value="medium_adoption" ${scoring.desired_maturity === 2 ? 'selected' : ''}>Medium Adoption</option>
               <option value="high_adoption" ${scoring.desired_maturity === 3 ? 'selected' : ''}>High Adoption</option>
+              <option value="not_applicable" ${scoring.desired_maturity === -2 ? 'selected' : ''}>Not applicable</option>
             </select>
           </div>
         </div>
@@ -2752,10 +2435,11 @@ class MobileApp {
         'no_adoption': 0,
         'low_adoption': 1,
         'medium_adoption': 2,
-        'high_adoption': 3
+        'high_adoption': 3,
+        'not_applicable': -2
       };
       
-      this.scoring.measures[measureId][field] = maturityMap[value] !== undefined ? maturityMap[value] : -1;
+      applyMaturity(this.scoring.measures[measureId], field, maturityMap[value] ?? -1);
     } else {
       this.scoring.measures[measureId][field] = value;
     }

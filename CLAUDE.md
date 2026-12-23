@@ -1,11 +1,12 @@
 # CLAUDE.md — think-cnap (self-hosted)
 
-Self-hosted edition of ThinkCNAP, a security maturity assessment for AWS and Kubernetes, packaged as a Helm chart that anyone can deploy in their own cluster. The SaaS edition lives in the sibling repo `../think-cnap-saas` (Cloudflare Pages + D1). Catalog changes (measures, controls, texts) go to **both** repos; user-facing docs are in `README.md`.
+Self-hosted edition of ThinkCNAP, a security maturity assessment by the 4C layers (Cloud, Cluster, Container, Code), packaged as a Helm chart that anyone can deploy in their own cluster. The SaaS edition lives in the sibling repo `../think-cnap-saas` (Cloudflare Pages + D1). Catalog changes (measures, controls, texts) go to **both** repos; user-facing docs are in `README.md`.
 
 ## Layout
 
 ```
 app/server.js        Express: all API routes and static files from app/public/
+app/catalog.js       layers, their order, old -> current measure IDs
 app/security.js      PBKDF2 (600k), JWT HS256, email validation, first-run admin bootstrap
 app/migrate.js       applies pending sql/migrations on app start (tracked in schema_migrations)
 app/mailer.js        SMTP (optional; without it email verification and password reset are off)
@@ -24,10 +25,12 @@ charts/              Helm chart (single pod: app + database containers, PVC)
 - **Upgrade:** the app runs only the migrations missing from `schema_migrations`. The seeds are not re-applied.
 
 So every catalog change needs both:
-1. **A migration** for existing installs: `INSERT ... SELECT ... FROM security_controls WHERE code = ... ON CONFLICT (measure_id) DO NOTHING` plus a default `scoring` row guarded by `WHERE EXISTS ... AND NOT EXISTS`. Update or delete a measure only while its text is still the shipped default (`AND measure = '<old text>'`), so admin edits survive. It must be safe to re-run.
-2. **Seed rows** in `sql/seed-data/action_items.sql` (explicit `id`, `control_id`) and `scoring_default.sql`.
+1. **A migration** for existing installs: `INSERT ... SELECT ... FROM security_controls WHERE code = ... AND layer = ... ON CONFLICT (measure_id) DO NOTHING` plus a default `scoring` row guarded by `WHERE EXISTS ... AND NOT EXISTS`. Update or delete a measure only while its text is still the shipped default (`AND measure = '<old text>'`), so admin edits survive. It must be safe to re-run.
+2. **Seed rows** in `sql/seed-data/action_items.sql` (explicit `id`, `control_id`) and `scoring_default.sql`. `../think-cnap-saas/scripts/get-seed-data.sh` exports all seed files from the SaaS catalog.
 
 A fresh install and an upgrade from `main` must end with identical catalog rows.
+
+A control belongs to a layer (`security_controls.layer`), and its code repeats across layers: look it up by (`code`, `layer`). Measure IDs from clients go through `measureIdResolver()` (`measure_id_aliases` maps the IDs used before the 4C model). Maturity values: 0-3, -1 = not assessed, -2 = not applicable. The MITRE ATT&CK page reads `app/public/js/mitre-attack.json`. Unused since 0012, dropped later: `action_items.tags` / `mitre`, `mitre_ttps`, `mitre_exploitation_examples`, `measure_ttp_relationships`.
 
 Schema differences from SaaS: scoring columns are `before_score` / `maturity_score` / `goal_score` (SaaS: `initial_maturity` / `present_maturity` / `desired_maturity`); `users.is_admin` is BOOLEAN; `scoring.is_default` is INTEGER 0/1.
 

@@ -59,10 +59,7 @@ if [ -d "$SEED_DATA_DIR" ]; then
         # 1. security_domains (no dependencies)
         # 2. security_controls (depends on domains)
         # 3. action_items (depends on controls)
-        # 4. mitre_ttps (no dependencies)
-        # 5. scoring_default (depends on action_items)
-        # 6. mitre_exploitation_examples (depends on mitre_ttps)
-        # 7. measure_ttp_relationships (depends on action_items and mitre_ttps)
+        # 4. scoring_default (depends on action_items)
         # The admin account is created by the app on first start (ADMIN_EMAIL / ADMIN_PASSWORD).
         
         # Import security_domains first (no dependencies)
@@ -83,28 +80,10 @@ if [ -d "$SEED_DATA_DIR" ]; then
             psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/action_items.sql" || echo "Warning: action_items import failed"
         fi
 
-        # Import mitre_ttps (no dependencies)
-        if [ -f "$SEED_DATA_DIR/mitre_ttps.sql" ]; then
-            echo "Importing mitre_ttps..."
-            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/mitre_ttps.sql" || echo "Warning: mitre_ttps import failed"
-        fi
-        
         # Import default scoring (depends on action_items)
         if [ -f "$SEED_DATA_DIR/scoring_default.sql" ]; then
             echo "Importing default scoring..."
             psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/scoring_default.sql" || echo "Warning: scoring_default import failed"
-        fi
-        
-        # Import mitre_exploitation_examples (depends on mitre_ttps)
-        if [ -f "$SEED_DATA_DIR/mitre_exploitation_examples.sql" ]; then
-            echo "Importing mitre_exploitation_examples..."
-            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/mitre_exploitation_examples.sql" || echo "Warning: mitre_exploitation_examples import failed"
-        fi
-        
-        # Import measure_ttp_relationships (depends on action_items and mitre_ttps)
-        if [ -f "$SEED_DATA_DIR/measure_ttp_relationships.sql" ]; then
-            echo "Importing measure_ttp_relationships..."
-            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/measure_ttp_relationships.sql" || echo "Warning: measure_ttp_relationships import failed"
         fi
         
         # Ensure sequences are aligned after seed imports (avoid duplicate key errors)
@@ -124,10 +103,7 @@ BEGIN
         'security_controls',
         'action_items',
         'users',
-        'scoring',
-        'mitre_ttps',
-        'mitre_exploitation_examples',
-        'measure_ttp_relationships'
+        'scoring'
       )
   LOOP
     EXECUTE format(
