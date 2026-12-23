@@ -92,25 +92,16 @@ helm repo update
 helm upgrade my-think-cnap think-cnap/think-cnap -n think-cnap -f my-values.yaml
 ```
 
-Database migrations run automatically when the app container starts, so existing installs receive new tables and catalog updates (new measures, updated texts) without losing data. Catalog texts you edited in the admin area are not overwritten.
+The database is created in its final state on the first start: the schema and the measure catalog are loaded into an empty volume. Upgrading replaces the app and keeps your data; it does not change the schema or the catalog.
 
-### Upgrading to chart 0.4.0
+**Chart 0.5.0 and later start only on a database created by chart 0.4.0 or later.** With an older database the app stops with an error and leaves the data as it is. Either install into a new volume and start over, or, to keep your scores, first upgrade to the last version with migrations. Back up the database before that:
 
-- **Measures are grouped into four layers**: Cloud, Cluster, Container and Code instead of AWS and Kubernetes. Migration `0012_layers.sql` moves the catalog and keeps all user scores. Your own Kubernetes measures go to the Cluster layer; change the layer of a control in the admin area if needed.
-- **Measure IDs change**, for example `SEC04-BP01-K8S-001` becomes `SEC04-BP01-CLUSTER-001`. The Integrations API still accepts the old IDs but returns the new ones.
-- **One measure is removed**: `SEC01-BP07-K8S-001` merges into the other threat modeling measure, together with its score. It stays if you edited its text.
-- **Code testing is split into three measures**: "Integrate security scanners into CI pipeline" (`SEC11-BP02-AWS-001`) becomes SCA, SAST and DAST (`SEC11-BP02-CODE-001` to `-003`). Its scores are copied to all three; review them after upgrading. If you edited the measure, it stays as it is.
-- "N/A" from earlier versions now reads as "Not assessed". "Not applicable" is a separate state.
-- MITRE ATT&CK techniques are shown on a page under Attack Simulation. Links between measures and techniques, and editing techniques in the admin area, are gone. The old tables stay in the database, but the app no longer reads them.
-- Back up the database before upgrading; the previous version does not know the new measure IDs.
+```bash
+helm upgrade my-think-cnap think-cnap/think-cnap -n think-cnap -f my-values.yaml \
+  --version 0.4.0 --set image.tag=main-9f5fc60 --set database.image.tag=main-9f5fc60
+```
 
-### Upgrading to chart 0.3.0
-
-- **`secrets.jwtSecret` must be at least 32 characters.** The chart and the app refuse to start with a shorter one. Generate a new value with `openssl rand -base64 48`; all users are signed out once.
-- **The well-known default admin password (`thinkcnap`) is rotated.** On first start after the upgrade, any account still using it gets the new admin password (see [Admin Account](#admin-account)).
-- **AI measures are removed.** Migration `0004_remove_ai.sql` deletes AI measures together with their scores; the assessment now covers AWS and Kubernetes.
-- Passwords are now stored with salted PBKDF2. Existing passwords keep working and are upgraded on each user's next sign-in.
-- Email verification links no longer sign the user in; they confirm the address and the user signs in with their password.
+Wait until the app is running, then upgrade to the current version.
 
 ## Attack Simulation Reports
 
@@ -151,7 +142,7 @@ The account is created only when no admin exists, so changing the value later do
 
 Single pod with two containers:
 - **App Container**: Web application (port 8080)
-- **Database Container**: PostgreSQL 16 with automatic migrations and seed data
+- **Database Container**: PostgreSQL 16; creates the schema and loads the measure catalog on first start
 
 Shared persistent volume (500Mi default) for database storage.
 

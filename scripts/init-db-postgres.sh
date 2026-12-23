@@ -1,127 +1,22 @@
 #!/bin/bash
-# PostgreSQL database initialization script
-# This script runs migrations and seeds the database with production data
-# Runs automatically on first container startup via /docker-entrypoint-initdb.d/
+# Creates the schema and loads the catalog. The postgres image runs this script once, when the data
+# volume is empty. Everything is one transaction: any error stops the container with that error.
+# The admin account is created by the app on first start (ADMIN_EMAIL / ADMIN_PASSWORD).
+set -euo pipefail
 
-set -e
+SEED=/seed-data
 
-MIGRATIONS_DIR="${MIGRATIONS_DIR:-/migrations}"
-SEED_DATA_DIR="${SEED_DATA_DIR:-/seed-data}"
-
-echo "Initializing PostgreSQL database..."
-
-# Wait for PostgreSQL to be ready
-until pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"; do
-    echo "Waiting for PostgreSQL to be ready..."
-    sleep 1
-done
-
-echo "PostgreSQL is ready. Running migrations..."
-
-# Track applied migrations; the app applies any pending ones on start (app/migrate.js),
-# which is how existing installs receive new migrations on upgrade
-psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "
-CREATE TABLE IF NOT EXISTS schema_migrations (
-    filename TEXT PRIMARY KEY,
-    applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);"
-
-# Run all migration files in order
-if [ -d "$MIGRATIONS_DIR" ]; then
-    for migration in $(ls -1 "$MIGRATIONS_DIR"/*.sql 2>/dev/null | sort); do
-        name=$(basename "$migration")
-        echo "Applying migration: $name"
-        if psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 --single-transaction -f "$migration"; then
-            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
-                -c "INSERT INTO schema_migrations (filename) VALUES ('$name') ON CONFLICT DO NOTHING;"
-        else
-            echo "Warning: Migration $name failed; the app will retry it on start"
-        fi
-    done
-    echo "Migrations completed"
-else
-    echo "Warning: Migrations directory not found at $MIGRATIONS_DIR"
-fi
-
-# Seed database with production data (if available)
-if [ -d "$SEED_DATA_DIR" ]; then
-    echo "Seeding database with production data..."
-    
-    # Count SQL files
-    SQL_COUNT=$(find "$SEED_DATA_DIR" -name "*.sql" -type f | wc -l)
-    if [ "$SQL_COUNT" -eq 0 ]; then
-        echo "No SQL seed files found in $SEED_DATA_DIR"
-        echo "Database will be initialized with empty tables"
-    else
-        echo "Found $SQL_COUNT SQL file(s) to import"
-        
-        # Import in order respecting foreign key dependencies:
-        # 1. security_domains (no dependencies)
-        # 2. security_controls (depends on domains)
-        # 3. action_items (depends on controls)
-        # 4. scoring_default (depends on action_items)
-        # The admin account is created by the app on first start (ADMIN_EMAIL / ADMIN_PASSWORD).
-        
-        # Import security_domains first (no dependencies)
-        if [ -f "$SEED_DATA_DIR/security_domains.sql" ]; then
-            echo "Importing security_domains..."
-            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/security_domains.sql" || echo "Warning: security_domains import failed"
-        fi
-        
-        # Import security_controls (depends on domains)
-        if [ -f "$SEED_DATA_DIR/security_controls.sql" ]; then
-            echo "Importing security_controls..."
-            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/security_controls.sql" || echo "Warning: security_controls import failed"
-        fi
-        
-        # Import action_items (depends on controls)
-        if [ -f "$SEED_DATA_DIR/action_items.sql" ]; then
-            echo "Importing action_items..."
-            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/action_items.sql" || echo "Warning: action_items import failed"
-        fi
-
-        # Import default scoring (depends on action_items)
-        if [ -f "$SEED_DATA_DIR/scoring_default.sql" ]; then
-            echo "Importing default scoring..."
-            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$SEED_DATA_DIR/scoring_default.sql" || echo "Warning: scoring_default import failed"
-        fi
-        
-        # Ensure sequences are aligned after seed imports (avoid duplicate key errors)
-        echo "Resetting sequences..."
-        psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<'SQL'
-DO $$
-DECLARE
-  rec RECORD;
-BEGIN
-  FOR rec IN
-    SELECT table_name
-    FROM information_schema.columns
-    WHERE column_name = 'id'
-      AND table_schema = 'public'
-      AND table_name IN (
-        'security_domains',
-        'security_controls',
-        'action_items',
-        'users',
-        'scoring'
-      )
-  LOOP
-    EXECUTE format(
-      'SELECT setval(pg_get_serial_sequence(%L, %L), COALESCE(MAX(id), 1), true) FROM %I',
-      rec.table_name, 'id', rec.table_name
-    );
-  END LOOP;
-END $$;
+psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 --quiet --single-transaction \
+  -f /schema.sql \
+  -f "$SEED/security_domains.sql" \
+  -f "$SEED/security_controls.sql" \
+  -f "$SEED/action_items.sql" \
+  -f "$SEED/scoring_default.sql" \
+  -f - <<'SQL'
+-- The catalog comes with explicit ids: move the sequences past them
+SELECT setval(pg_get_serial_sequence('security_domains', 'id'), MAX(id)) FROM security_domains;
+SELECT setval(pg_get_serial_sequence('security_controls', 'id'), MAX(id)) FROM security_controls;
+SELECT setval(pg_get_serial_sequence('action_items', 'id'), MAX(id)) FROM action_items;
 SQL
 
-        echo "Database seeding completed"
-    fi
-else
-    echo "Warning: Seed data directory not found at $SEED_DATA_DIR"
-    echo "Database will be initialized with empty tables"
-fi
-
-# Verify database was initialized
-TABLE_COUNT=$(psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';")
-echo "Database initialized successfully"
-echo "Tables created: $TABLE_COUNT"
+echo "Database initialized: $(psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c 'SELECT count(*) FROM action_items') measures"

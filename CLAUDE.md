@@ -6,31 +6,27 @@ Self-hosted edition of ThinkCNAP, a security maturity assessment by the 4C layer
 
 ```
 app/server.js        Express: all API routes and static files from app/public/
-app/catalog.js       layers, their order, old -> current measure IDs
+app/catalog.js       layers, their order, known measure IDs
 app/security.js      PBKDF2 (600k), JWT HS256, email validation, first-run admin bootstrap
-app/migrate.js       applies pending sql/migrations on app start (tracked in schema_migrations)
+app/database.js      waits for the database on app start, checks that its schema is current
 app/mailer.js        SMTP (optional; without it email verification and password reset are off)
 app/public/          frontend, ported from the SaaS public/
-sql/migrations/      PostgreSQL migrations, numbered 0001_...
-sql/seed-data/       catalog for fresh installs
-scripts/init-db-postgres.sh   DB container first start: migrations, then seeds, then sequence alignment
+sql/schema.sql       PostgreSQL schema
+sql/seed-data/       measure catalog and default scores
+scripts/init-db-postgres.sh   DB container first start: schema, then seeds
 scripts/inject-env.sh         app entrypoint: injects GOOGLE_CLIENT_ID into HTML, starts the server
-docker/Dockerfile, Dockerfile.db   app image (includes sql/migrations), PostgreSQL 16 image
+docker/Dockerfile, Dockerfile.db   app image, PostgreSQL 16 image with schema and seeds
 charts/              Helm chart (single pod: app + database containers, PVC)
 ```
 
 ## How the database gets its data
 
-- **Fresh install:** the DB container runs every migration, then the seed files. Catalog tables are still empty while migrations run, so catalog migrations insert nothing there; the seeds hold the current catalog.
-- **Upgrade:** the app runs only the migrations missing from `schema_migrations`. The seeds are not re-applied.
+There are no migrations. On an empty volume the DB container runs `sql/schema.sql` and `sql/seed-data/*.sql` in one transaction. The app never changes the schema: `app/database.js` only waits for the database and refuses one from before chart 0.4.0.
 
-So every catalog change needs both:
-1. **A migration** for existing installs: `INSERT ... SELECT ... FROM security_controls WHERE code = ... AND layer = ... ON CONFLICT (measure_id) DO NOTHING` plus a default `scoring` row guarded by `WHERE EXISTS ... AND NOT EXISTS`. Update or delete a measure only while its text is still the shipped default (`AND measure = '<old text>'`), so admin edits survive. It must be safe to re-run.
-2. **Seed rows** in `sql/seed-data/action_items.sql` (explicit `id`, `control_id`) and `scoring_default.sql`. `../think-cnap-saas/scripts/get-seed-data.sh` exports all seed files from the SaaS catalog.
+- **Schema change:** edit `sql/schema.sql`. Databases that already exist do not get it, so describe what to do in `README.md` → Upgrading.
+- **Catalog change:** edit `sql/seed-data/action_items.sql` (explicit `id`, `control_id`) and `scoring_default.sql`, or export all seed files from the SaaS catalog with `../think-cnap-saas/scripts/get-seed-data.sh sql/seed-data`. Existing installs change measures in the admin area.
 
-A fresh install and an upgrade from `main` must end with identical catalog rows.
-
-A control belongs to a layer (`security_controls.layer`), and its code repeats across layers: look it up by (`code`, `layer`). Measure IDs from clients go through `measureIdResolver()` (`measure_id_aliases` maps the IDs used before the 4C model). Maturity values: 0-3, -1 = not assessed, -2 = not applicable. The MITRE ATT&CK page reads `app/public/js/mitre-attack.json`. Unused since 0012, dropped later: `action_items.tags` / `mitre`, `mitre_ttps`, `mitre_exploitation_examples`, `measure_ttp_relationships`.
+A control belongs to a layer (`security_controls.layer`), and its code repeats across layers: look it up by (`code`, `layer`). Measure IDs from clients are checked with `knownMeasureIds()`. Maturity values: 0-3, -1 = not assessed, -2 = not applicable. The MITRE ATT&CK page reads `app/public/js/mitre-attack.json`.
 
 Schema differences from SaaS: scoring columns are `before_score` / `maturity_score` / `goal_score` (SaaS: `initial_maturity` / `present_maturity` / `desired_maturity`); `users.is_admin` is BOOLEAN; `scoring.is_default` is INTEGER 0/1.
 
