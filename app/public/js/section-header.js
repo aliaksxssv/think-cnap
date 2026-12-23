@@ -3,7 +3,7 @@ const SECTIONS = {
   'maturity-overview': { name: '4C Radar', text: 'Overall security maturity across all four layers' },
   ...Object.fromEntries(LAYERS.map(l => [`maturity-${l.key}`, { name: l.name, text: l.text, layer: l.key }])),
   'attack-deployment': { name: 'Deployment', text: 'Run attack simulations in your cluster to test detection and response' },
-  'attack-knowledge-base': { name: 'Knowledge Base', text: 'Selected MITRE ATT&amp;CK® techniques with example commands' },
+  'attack-knowledge-base': { name: 'Knowledge Base', text: 'MITRE ATT&amp;CK® techniques with example commands' },
   'integrations-api-tokens': { name: 'API Token', text: 'Access to your assessment for scripts and integrations' }
 };
 function renderSectionHead(menuId) {
@@ -13,7 +13,7 @@ function renderSectionHead(menuId) {
   el.closest('.content-area').dataset.section = menuId;
   const icon = document.querySelector(`[data-menu="${menuId}"] path`).getAttribute('d');
   el.innerHTML = `
-    <span class="section-icon">${layerIcon({ icon }, 17)}</span>
+    <span class="section-icon">${layerIcon({ icon }, 19.5)}</span>
     <div class="section-title">
       <h1>${s.name}</h1>
       <p>${s.text}</p>
