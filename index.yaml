@@ -2,11 +2,11 @@ apiVersion: v1
 entries:
   think-cnap:
   - apiVersion: v2
-    appVersion: 1.3.0
-    created: "2026-12-23T13:05:03.778347201Z"
+    appVersion: 1.4.0
+    created: "2026-12-23T13:22:10.0321992Z"
     description: A Helm chart for ThinkCNAP - Cloud Native Application Security Maturity
       Dashboard
-    digest: 7f1e77bed0db113e55aec5c61aedb633d7e14a702f634acbd7b3cfe494ac50db
+    digest: 0f0b327852d4bdb46b71219b6aed70742889035e0c604e40009a80c9dd9fd4c1
     home: https://github.com/aliaksxssv/think-cnap
     keywords:
     - security
@@ -17,6 +17,6 @@ entries:
     name: think-cnap
     type: application
     urls:
-    - https://aliaksxssv.github.io/think-cnap/.cr-release-packages/think-cnap-0.4.0.tgz
-    version: 0.4.0
-generated: "2026-12-23T13:05:03.77762086Z"
+    - https://aliaksxssv.github.io/think-cnap/.cr-release-packages/think-cnap-0.5.0.tgz
+    version: 0.5.0
+generated: "2026-12-23T13:22:10.031632958Z"
