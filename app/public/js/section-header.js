@@ -3,7 +3,7 @@ const SECTIONS = {
   'maturity-overview': { name: '4C Radar', text: 'Overall security maturity across all four layers' },
   ...Object.fromEntries(LAYERS.map(l => [`maturity-${l.key}`, { name: l.name, text: l.text, layer: l.key }])),
   'attack-deployment': { name: 'Deployment', text: 'Run attack simulations in your cluster to test detection and response' },
-  'attack-knowledge-base': { name: 'MITRE ATT&amp;CK®', text: 'Selected attack techniques with example commands' },
+  'attack-knowledge-base': { name: 'Knowledge Base', text: 'Selected MITRE ATT&amp;CK® techniques with example commands' },
   'integrations-api-tokens': { name: 'API Token', text: 'Access to your assessment for scripts and integrations' }
 };
 function renderSectionHead(menuId) {
