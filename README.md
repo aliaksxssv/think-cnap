@@ -97,8 +97,9 @@ The database is created in its final state on the first start: the schema and th
 **Chart 0.5.0 and later start only on a database created by chart 0.4.0 or later.** With an older database the app stops with an error and leaves the data as it is. Either install into a new volume and start over, or, to keep your scores, first upgrade to the last version with migrations. Back up the database before that:
 
 ```bash
-helm upgrade my-think-cnap think-cnap/think-cnap -n think-cnap -f my-values.yaml \
-  --version 0.4.0 --set image.tag=main-9f5fc60 --set database.image.tag=main-9f5fc60
+helm upgrade my-think-cnap https://aliaksxssv.github.io/think-cnap/.cr-release-packages/think-cnap-0.4.0.tgz \
+  -n think-cnap -f my-values.yaml \
+  --set image.tag=main-9f5fc60 --set database.image.tag=main-9f5fc60
 ```
 
 Wait until the app is running, then upgrade to the current version.
