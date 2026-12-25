@@ -30,11 +30,11 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="/css/layers.css?v=3">
+  <link rel="stylesheet" href="/css/layers.css?v=7">
   <script src="/js/layers.js?v=1"></script>
-  <script src="/js/section-header.js?v=3"></script>
+  <script src="/js/section-header.js?v=10"></script>
   <script src="/js/state-filter.js?v=2"></script>
-  <script src="/js/mitre-attack.js?v=1"></script>
+  <script src="/js/mitre-attack.js?v=6"></script>
 
   <script src="auth.js?v=3" defer></script>
   
@@ -291,7 +291,7 @@
       justify-content: center;
       align-items: center;
       gap: 15px;
-      font-size: 11px;
+      font-size: 12px;
       color: #22D3EE;
       position: relative;
       z-index: 10;
@@ -498,7 +498,7 @@
     }
     
     /* 4C Radar: chart with the four layer cards in a column on the right */
-    #maturity-nav, #attack-nav, #integrations-nav, #knowledge-nav { margin-bottom: 1rem; }
+    #maturity-nav, #attack-nav, #techniques-nav { margin-bottom: 1rem; }
     .content-wrapper { margin-top: 0; }
     .sidebar { height: calc(100vh - 150px) !important; min-height: 540px; }
     #pane-dashboard { height: auto; overflow: visible; }
@@ -507,8 +507,8 @@
     .overview .chart { flex: 1; width: auto; min-width: 0; height: 100%; min-height: 0; }
     .overview-side { width: 236px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; }
     .overview-layers { display: grid; gap: 14px; }
-    #knowledge-tabs > button { padding: 10px 11px; font-size: 0.875rem; }
-    @container (max-width: 1060px) { #knowledge-tabs > button { padding: 10px 5px; font-size: 0.8125rem; letter-spacing: -0.01em; } }
+    #techniques-tabs > button { padding: 8px 12px; font-size: 1rem; }
+    @container (max-width: 1060px) { #techniques-tabs > button { padding: 8px 7px; font-size: 0.9375rem; } }
     @container (max-width: 1140px) { #tabs { column-gap: 4px; } #tabs > button { margin-left: 0 !important; padding: 8px 12px; } }
     @container (max-width: 1060px) { #tabs > button { padding: 8px 10px; font-size: 0.875rem; } }
     @container (max-width: 860px) {
@@ -522,6 +522,10 @@
     /* Sidebar tree: Overview is the parent, layers are its branches */
     .menu-item.active { border-left: 0; box-shadow: inset 3px 0 0 #5BA8D0; }
     .menu-tree { position: relative; }
+    .menu-tree[hidden] { display: none; }
+    .menu-item[aria-expanded]::after { content: ''; width: 7px; height: 7px; margin-left: auto; border: solid #6B7280; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+    .menu-item[aria-expanded="true"]::after { transform: translateY(-2px) rotate(135deg); }
+    .sidebar.collapsed .menu-item[aria-expanded]::after { display: none; }
     .menu-tree .menu-item { position: relative; padding: 0.55rem 1rem 0.55rem 4.4rem; font-size: 0.9375rem; }
     .menu-tree .menu-item::before { content: ''; position: absolute; left: 47px; top: 0; height: 50%; width: 14px; border-left: 1px solid #4B5563; border-bottom: 1px solid #4B5563; border-bottom-left-radius: 6px; }
     .menu-tree .menu-item:not(:last-child)::after { content: ''; position: absolute; left: 47px; top: 0; bottom: 0; border-left: 1px solid #4B5563; }
@@ -821,28 +825,37 @@
                 </svg>
                 <span>Deployment</span>
               </div>
-              <div class="menu-item" onclick="selectMenuItem('attack-knowledge-base')" data-menu="attack-knowledge-base">
+              <div class="menu-item" onclick="selectMenuItem('attack-techniques')" data-menu="attack-techniques" aria-expanded="false">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.25v13m0-13C10.8 5.5 9.2 5 7.5 5S4.2 5.5 3 6.25v13C4.2 18.5 5.8 18 7.5 18s3.3.5 4.5 1.25m0-13C13.2 5.5 14.8 5 16.5 5s3.3.5 4.5 1.25v13C19.8 18.5 18.2 18 16.5 18s-3.3.5-4.5 1.25"></path>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                 </svg>
-                <span>Knowledge Base</span>
+                <span>Techniques</span>
               </div>
-            </div>
-
-            <!-- Integrations Section -->
-            <div class="menu-section">
-              <div class="menu-section-title">
+              <div class="menu-tree" id="techniques-tree" hidden>
+              <div class="menu-item" onclick="selectMenuItem('attack-techniques-cloud')" data-menu="attack-techniques-cloud">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path>
-                  <line x1="8" y1="12" x2="16" y2="12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></line>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
                 </svg>
-                <span>Integrations</span>
+                <span>Cloud</span>
               </div>
-              <div class="menu-item" onclick="selectMenuItem('integrations-api-tokens')" data-menu="integrations-api-tokens">
+              <div class="menu-item" onclick="selectMenuItem('attack-techniques-cluster')" data-menu="attack-techniques-cluster">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"></path>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v5m0 8v5M4.2 7.5l4.3 2.5m7 4l4.3 2.5M4.2 16.5l4.3-2.5m7-4l4.3-2.5M12 8a4 4 0 100 8 4 4 0 000-8z"></path>
                 </svg>
-                <span>API Token</span>
+                <span>Cluster</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('attack-techniques-container')" data-menu="attack-techniques-container">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16zM3.3 7L12 12l8.7-5M12 22V12"></path>
+                </svg>
+                <span>Container</span>
+              </div>
+              <div class="menu-item" onclick="selectMenuItem('attack-techniques-code')" data-menu="attack-techniques-code">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 6l-6 6 6 6m8-12l6 6-6 6"></path>
+                </svg>
+                <span>Code</span>
+              </div>
               </div>
             </div>
           </nav>
@@ -865,33 +878,23 @@
         </div>
       </nav>
 
-      <nav id="knowledge-nav" class="mb-6 hidden">
-        <div id="knowledge-tabs" class="flex flex-wrap border-b border-gray-700"></div>
-      </nav>
-
-      <!-- Navigation Bar (Integrations) -->
-      <nav id="integrations-nav" class="mb-6 hidden">
-        <div class="flex space-x-3 border-b border-gray-700 overflow-x-auto">
-          <button id="integrations-tab-api-token"
-                  class="px-4 py-2 text-cyan-300 border-b-2 border-cyan-300 font-medium">
-            API Token
-          </button>
-        </div>
+      <nav id="techniques-nav" class="mb-6 hidden">
+        <div id="techniques-tabs" class="flex flex-wrap border-b border-gray-700"></div>
       </nav>
 
       <!-- Navigation Bar (Attack Simulation) -->
       <nav id="attack-nav" class="mb-6 hidden">
         <div id="attack-tabs" class="flex space-x-3 border-b border-gray-700 overflow-x-auto">
           <button id="attack-tab-installation" onclick="activateAttackTab('installation')"
-                  class="px-4 py-2 text-cyan-300 border-b-2 border-cyan-300 font-medium">
+                  class="px-4 py-2 text-cyan-300 border-b-2 border-cyan-300">
             Installation
           </button>
           <button id="attack-tab-configuration" onclick="activateAttackTab('configuration')"
-                  class="px-4 py-2 text-gray-300 hover:text-cyan-300 font-medium">
+                  class="px-4 py-2 text-gray-300 hover:text-cyan-300">
             Settings
           </button>
           <button id="attack-tab-report" onclick="activateAttackTab('report')" 
-                  class="px-4 py-2 text-gray-300 hover:text-cyan-300 font-medium">
+                  class="px-4 py-2 text-gray-300 hover:text-cyan-300">
             Report
           </button>
       </div>
@@ -941,11 +944,16 @@ function selectMenuItem(menuId) {
   });
   
   renderSectionHead(menuId);
-  document.getElementById('knowledge-nav').classList.toggle('hidden', menuId !== 'attack-knowledge-base');
-  if (menuId === 'attack-knowledge-base') {
-    ['maturity-nav', 'attack-nav', 'integrations-nav'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+  // Techniques: a click on it opens and folds its layers in the menu, other sections fold them
+  const isTechniques = menuId.startsWith('attack-techniques'), techniquesLayer = LAYER_KEYS.find(k => menuId === `attack-techniques-${k}`);
+  const techniquesTree = document.getElementById('techniques-tree');
+  techniquesTree.hidden = !techniquesLayer && !(isTechniques && techniquesTree.hidden);
+  document.querySelector('[data-menu="attack-techniques"]').setAttribute('aria-expanded', !techniquesTree.hidden);
+  document.getElementById('techniques-nav').classList.toggle('hidden', !techniquesLayer);
+  if (isTechniques) {
+    ['maturity-nav', 'attack-nav'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
     document.querySelectorAll('[id^="pane-"]').forEach(pane => pane.classList.add('hidden'));
-    showKnowledgeBase();
+    techniquesLayer ? showTechniques(techniquesLayer) : showTechniquesOverview();
   }
   // Map menu items to platform/tab selection
   const menuMap = {
@@ -954,21 +962,17 @@ function selectMenuItem(menuId) {
     'maturity-cluster': { platform: 'cluster', tab: 'dashboard' },
     'maturity-container': { platform: 'container', tab: 'dashboard' },
     'maturity-code': { platform: 'code', tab: 'dashboard' },
-    'attack-deployment': { platform: null, tab: 'attack-deployment' },
-    'attack-knowledge-base': { platform: null, tab: 'attack-knowledge-base' },
-    'integrations-api-tokens': { platform: null, tab: 'integrations-api-tokens' }
+    'attack-deployment': { platform: null, tab: 'attack-deployment' }
   };
   
-  const action = menuMap[menuId];
+  const action = menuMap[menuId] || (isTechniques && { platform: null, tab: menuId });
   if (action) {
     if (action.platform) {
       // Show maturity assessment navigation bar
       const maturityNav = document.getElementById('maturity-nav');
       const attackNav = document.getElementById('attack-nav');
-      const integrationsNav = document.getElementById('integrations-nav');
       if (maturityNav) maturityNav.classList.remove('hidden');
       if (attackNav) attackNav.classList.add('hidden');
-      if (integrationsNav) integrationsNav.classList.add('hidden');
       
       // Hide all attack panes
       document.querySelectorAll('[id^="pane-attack-"]').forEach(pane => {
@@ -1006,12 +1010,10 @@ function selectMenuItem(menuId) {
         // Show attack simulation navigation bar
         const maturityNav = document.getElementById('maturity-nav');
         const attackNav = document.getElementById('attack-nav');
-        const integrationsNav = document.getElementById('integrations-nav');
         if (maturityNav) maturityNav.classList.add('hidden');
         if (attackNav) attackNav.classList.remove('hidden');
-        if (integrationsNav) integrationsNav.classList.add('hidden');
 
-        // Hide all maturity assessment panes and integrations pane
+        // Hide the panes of all other sections
         document.querySelectorAll('[id^="pane-"]').forEach(pane => {
           if (!pane.id.startsWith('pane-attack-')) {
             pane.classList.add('hidden');
@@ -1021,21 +1023,6 @@ function selectMenuItem(menuId) {
         // Show attack simulation panes and activate first tab
         showAttackSimulationPanes();
         activateAttackTab('installation');
-      }
-
-      if (menuId === 'integrations-api-tokens') {
-        const maturityNav = document.getElementById('maturity-nav');
-        const attackNav = document.getElementById('attack-nav');
-        const integrationsNav = document.getElementById('integrations-nav');
-        if (maturityNav) maturityNav.classList.add('hidden');
-        if (attackNav) attackNav.classList.add('hidden');
-        if (integrationsNav) integrationsNav.classList.remove('hidden');
-
-        // Hide all other panes
-        document.querySelectorAll('[id^="pane-"]').forEach(pane => pane.classList.add('hidden'));
-
-        // Show / create integrations pane
-        showIntegrationsPanes();
       }
     }
   }
@@ -1110,90 +1097,6 @@ function showAttackSimulationPanes() {
   }
 }
 
-function showIntegrationsPanes() {
-  const panesElement = document.getElementById('panes');
-
-  if (!document.getElementById('pane-integrations-api-tokens')) {
-    const pane = document.createElement('div');
-    pane.id = 'pane-integrations-api-tokens';
-    pane.className = 'pt-2 px-4 pb-4';
-    pane.innerHTML = createIntegrationsHTML();
-    panesElement.appendChild(pane);
-    wireAttackSimulationTokenActions();
-    updateAttackSimulationAnonymousNotice();
-    loadAttackSimulationToken();
-  } else {
-    document.getElementById('pane-integrations-api-tokens').classList.remove('hidden');
-    updateAttackSimulationAnonymousNotice();
-    loadAttackSimulationToken();
-  }
-}
-
-function createIntegrationsHTML() {
-  return `
-    <div class="w-full max-w-full px-4">
-      <div class="mb-3">
-        <h2 class="text-2xl font-bold mb-1" style="color: #5BA8D0;">Integrations</h2>
-      </div>
-
-      <div class="space-y-6">
-      <div class="bg-gray-800 rounded-lg p-6">
-        <h3 class="text-base font-semibold text-white mb-4">API Token</h3>
-        <p class="text-gray-300">
-          Manage API tokens for programmatic access and third-party integrations.
-          Keep it confidential and regenerate it if you suspect it has been exposed.
-        </p>
-
-        <div id="attack-token-anon-note" class="hidden mt-4 bg-yellow-900/20 border border-yellow-700 rounded-lg p-4 text-sm text-yellow-200">
-          API tokens are unavailable for anonymous users. Please sign in to access them.
-        </div>
-
-        <div id="attack-token-panel" class="mt-4 bg-gray-900 rounded-md border border-gray-700 px-4 py-3">
-          <div class="text-xs uppercase tracking-wide text-gray-400 mb-1">Token</div>
-          <div class="flex items-start justify-between gap-3">
-            <div id="attack-token-value" class="text-sm text-cyan-300 break-all font-mono">Sign in to view your token.</div>
-            <div class="flex items-center gap-3">
-              <button id="attack-token-toggle"
-                      class="flex items-center gap-1 text-xs text-gray-400 hover:text-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed"
-                      title="Show token"
-                      disabled>
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M2.46 12C3.73 7.94 7.52 5 12 5s8.27 2.94 9.54 7c-1.27 4.06-5.06 7-9.54 7s-8.27-2.94-9.54-7z"/>
-                  <circle cx="12" cy="12" r="3" stroke-width="2"/>
-                </svg>
-                <span id="attack-token-toggle-label">Show</span>
-              </button>
-              <button id="attack-token-copy"
-                      class="flex items-center gap-1 text-xs text-gray-400 hover:text-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed"
-                      title="Copy token"
-                      disabled>
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 9h9a2 2 0 012 2v9a2 2 0 01-2 2H9a2 2 0 01-2-2v-9a2 2 0 012-2z"/>
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
-                </svg>
-                Copy
-              </button>
-              <button id="attack-token-regenerate"
-                      class="text-xs text-gray-400 hover:text-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed"
-                      title="Regenerate token"
-                      disabled>
-                Regenerate
-              </button>
-            </div>
-          </div>
-          <div class="text-xs text-gray-500 mt-2">
-            Expires: <span id="attack-token-expiry">—</span>
-          </div>
-        </div>
-      </div>
-      </div>
-    </div>
-  `;
-}
-
 function activateAttackTab(tabName) {
   // Update tab buttons
   ['installation', 'configuration', 'report'].forEach(tab => {
@@ -1218,6 +1121,12 @@ function activateAttackTab(tabName) {
       }
     }
   });
+
+  if (tabName === 'configuration') {
+    updateAttackSimulationAnonymousNotice();
+    wireAttackSimulationTokenActions();
+    loadAttackSimulationToken();
+  }
 
   if (tabName === 'report') {
     updateAttackSimulationAnonymousNotice();
@@ -1346,8 +1255,8 @@ function formatAttackTokenDate(dateValue) {
 }
 
 async function loadAttackSimulationToken() {
-  const integrationsPane = document.getElementById('pane-integrations-api-tokens');
-  if (!integrationsPane || integrationsPane.classList.contains('hidden')) {
+  const settingsPane = document.getElementById('pane-attack-configuration');
+  if (!settingsPane || settingsPane.classList.contains('hidden')) {
     return;
   }
 
@@ -1400,6 +1309,7 @@ function setAttackTokenLoadingState(isLoading) {
     return;
   }
 
+  document.getElementById('attack-values-download').disabled = isLoading;
   const hasToken = Boolean(document.getElementById('attack-token-value')?.dataset?.token);
   copyButton.disabled = isLoading || !hasToken;
   regenerateButton.disabled = isLoading;
@@ -1630,7 +1540,7 @@ function createAttackInstallationHTML() {
       <div class="space-y-6">
         <!-- Overview + Repository -->
         <div class="bg-gray-800 rounded-lg p-6">
-          <p class="text-gray-300 mb-4">
+          <p class="text-sm text-gray-300 mb-4">
             Attack Simulation is a containerized security testing tool that automates the execution of MITRE ATT&CK techniques
             to validate your detection capabilities and response coverage across cloud environments. It runs as a Kubernetes Job,
             enabling on-demand execution against AWS and Kubernetes targets.
@@ -1670,7 +1580,7 @@ function createAttackInstallationHTML() {
         <!-- Step 2: Download values.yaml -->
         <div class="bg-gray-800 rounded-lg p-6">
           <h3 class="text-base font-semibold text-white mb-4">Step 2: Configure Values</h3>
-          <p class="text-gray-300">Go to the Settings tab to customize settings as needed, then download the generated values.yaml file. All configuration options are optional. Specify only those relevant to your deployment.</p>
+          <p class="text-sm text-gray-300">Go to the Settings tab to customize settings as needed, then download the generated values.yaml file. All configuration options are optional. Specify only those relevant to your deployment.</p>
         </div>
         
         <!-- Step 3: Install -->
@@ -1751,20 +1661,68 @@ function createAttackConfigHTML() {
       </div>
       
       <form id="attack-config-form" class="space-y-6">
-        <!-- Export Results block -->
+        <!-- API token: goes into values.yaml, also used by the integrations API -->
         <div class="bg-gray-800 rounded-lg p-6">
-          <h3 class="text-base font-semibold text-white mb-4">Export Attack Simulation Results</h3>
-          <div class="space-y-4">
-            <input type="text" id="attack-sim-api-token" name="attackSimApiToken"
-                   class="w-full px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
-                   placeholder="API Token"
->
+          <h3 class="text-base font-semibold text-white mb-1">API Token</h3>
+          <p class="text-sm text-gray-400 mb-4">Sends simulation results to the Report tab. Also works for the integrations API.</p>
+        <div id="attack-token-anon-note" class="hidden bg-yellow-900/20 border border-yellow-700 rounded-lg p-4 text-sm text-yellow-200">
+          Sign in to get a token. Without it, simulation results are not sent to ThinkCNAP.
+        </div>
+
+        <div id="attack-token-panel">
+        <div class="bg-gray-900 rounded-md border border-gray-700 px-4 py-3">
+          <div class="text-xs uppercase tracking-wide text-gray-400 mb-1">Token</div>
+          <div class="flex items-start justify-between gap-3">
+            <div id="attack-token-value" class="text-sm text-cyan-300 break-all font-mono">Sign in to view your token.</div>
+            <div class="flex items-center gap-3">
+              <button type="button" id="attack-token-toggle"
+                      class="flex items-center gap-1 text-xs text-gray-400 hover:text-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed"
+                      title="Show token"
+                      disabled>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M2.46 12C3.73 7.94 7.52 5 12 5s8.27 2.94 9.54 7c-1.27 4.06-5.06 7-9.54 7s-8.27-2.94-9.54-7z"/>
+                  <circle cx="12" cy="12" r="3" stroke-width="2"/>
+                </svg>
+                <span id="attack-token-toggle-label">Show</span>
+              </button>
+              <button type="button" id="attack-token-copy"
+                      class="flex items-center gap-1 text-xs text-gray-400 hover:text-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed"
+                      title="Copy token"
+                      disabled>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 9h9a2 2 0 012 2v9a2 2 0 01-2 2H9a2 2 0 01-2-2v-9a2 2 0 012-2z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+                </svg>
+                Copy
+              </button>
+              <button type="button" id="attack-token-regenerate"
+                      class="text-xs text-gray-400 hover:text-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed"
+                      title="Replace the token with a new one"
+                      disabled>
+                Regenerate
+              </button>
+            </div>
+          </div>
+          <div class="text-xs text-gray-500 mt-2">
+            Expires: <span id="attack-token-expiry">—</span>
+          </div>
+        </div>
+        <label class="flex items-center gap-2 mt-4 text-sm text-gray-300 cursor-pointer">
+          <input type="checkbox" id="attack-token-include" checked style="accent-color: #5BA8D0">
+          Send results to ThinkCNAP: add the token to values.yaml
+        </label>
+        <p class="text-xs text-gray-500 mt-2">The file then contains a secret, do not commit it. After Regenerate the old token stops working: download the file again and update your integrations.</p>
+        </div>
+          <div class="mt-4">
+            <label for="attack-sim-report-url" class="block text-sm text-gray-300 mb-2">Report URL</label>
             <input type="text" id="attack-sim-report-url" name="attackSimReportUrl"
-                   class="w-full px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
+                   class="w-full px-4 py-2 text-sm bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
                    placeholder="Report URL"
-                   value="${window.location.origin}/attack-simulation-report"
->
-            <p class="text-xs text-gray-400">
+                   value="${window.location.origin}/attack-simulation-report">
+            <p class="text-xs text-gray-500 mt-2">
               The Report URL must be reachable from the attack simulation Job. When ThinkCNAP runs in the same cluster,
               you can use its in-cluster service address, e.g. <code>http://&lt;release&gt;-think-cnap.&lt;namespace&gt;.svc/attack-simulation-report</code>.
             </p>
@@ -1776,23 +1734,24 @@ function createAttackConfigHTML() {
           <h3 class="text-base font-semibold text-white mb-4">Simulation of AWS IAM Permissions Enumeration Attack</h3>
           <div class="space-y-4">
             <input type="text" id="aws-access-key-id" name="awsAccessKeyId"
-                   class="w-full px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
+                   class="w-full px-4 py-2 text-sm bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
                    placeholder="AWS Access Key ID"
   >
             <input type="password" id="aws-secret-access-key" name="awsSecretAccessKey"
-                   class="w-full px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
+                   class="w-full px-4 py-2 text-sm bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
                    placeholder="AWS Secret Access Key"
   >
             <input type="text" id="aws-region" name="awsRegion"
-                   class="w-full px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
+                   class="w-full px-4 py-2 text-sm bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
                    placeholder="AWS Region"
   >
           </div>
         </div>
 
-        <div class="flex justify-end">
-          <button type="button" onclick="downloadValuesYaml()"
-                  class="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-2 px-6 rounded-lg transition-colors">
+        <div class="flex items-center justify-end gap-4">
+          <span id="attack-values-error" role="alert" class="text-sm text-red-400"></span>
+          <button type="button" id="attack-values-download" onclick="downloadValuesYaml()"
+                  class="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-2 px-6 rounded-lg transition-colors disabled:opacity-60">
             Download values.yaml
           </button>
         </div>
@@ -1806,7 +1765,14 @@ function downloadValuesYaml() {
   const awsAccessKeyId = document.getElementById('aws-access-key-id').value.trim();
   const awsSecretAccessKey = document.getElementById('aws-secret-access-key').value.trim();
   const awsRegion = document.getElementById('aws-region').value.trim() || 'us-east-1';
-  const attackSimApiToken = document.getElementById('attack-sim-api-token').value.trim();
+  const includeToken = !isAnonymousAttackUser() && document.getElementById('attack-token-include').checked;
+  const attackSimApiToken = includeToken ? document.getElementById('attack-token-value').dataset.token || '' : '';
+  const errorEl = document.getElementById('attack-values-error');
+  errorEl.textContent = '';
+  if (includeToken && !attackSimApiToken) {
+    errorEl.textContent = 'The API token is not loaded. Reload the page, or clear "Send results to ThinkCNAP".';
+    return;
+  }
   const attackSimReportUrl = document.getElementById('attack-sim-report-url').value.trim() ||
                              `${window.location.origin}/attack-simulation-report`;
   
@@ -3302,7 +3268,7 @@ class SecurityDashboard {
         `<option value="${n}" ${s[v] === n ? 'selected' : ''}>${l}</option>`).join('');
 
     let html = `
-      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5 pl-1 pr-4">
         <div class="domain-progress flex flex-wrap gap-2">${this.buildDomainProgressHtml(domain)}</div>
         <div class="domain-scores">${scoresHtml}</div>
       </div>

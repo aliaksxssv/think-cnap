@@ -30,7 +30,15 @@
 select.is-empty { color: #9CA3AF !important; }
 select.is-empty option { color: #fff; }
 
-/* Knowledge Base */
+/* Narrow page: the fields of a measure go under its text */
+@container (max-width: 860px) { [data-measure-card] > .flex { flex-direction: column !important; } }
+
+/* Techniques */
+.technique-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.technique-cards.hidden { display: none; }
+.technique-cards .layer-box { padding: 16px 18px; }
+.technique-cards .layer-text { margin: 8px 0 0; }
+@container (max-width: 640px) { .technique-cards { grid-template-columns: 1fr; } }
 .kb-head { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; }
 .kb-head:focus-visible { outline: 2px solid #5BA8D0; outline-offset: 4px; border-radius: 4px; }
 .kb-card:hover { background-color: #263244; }
@@ -48,13 +56,12 @@ select.is-empty option { color: #fff; }
 .section-progress { width: 260px; flex-shrink: 0; font-size: .875rem; color: #9CA3AF; text-align: right; }
 .section-progress .layer-bar { margin-top: 8px; }
 /* Pages without tabs keep the same line under the header */
-[data-section="maturity-overview"] #maturity-nav, [data-section="integrations-api-tokens"] #integrations-nav { display: none; }
-[data-section="maturity-overview"] #section-head, [data-section="integrations-api-tokens"] #section-head { border-bottom: 1px solid #374151; margin-bottom: 1rem; }
+[data-section="maturity-overview"] #maturity-nav { display: none; }
+[data-section="maturity-overview"] #section-head, [data-section="attack-techniques"] #section-head { border-bottom: 1px solid #374151; margin-bottom: 1rem; }
 /* Titles inside the panes are one level below the section header */
 #panes h2 { font-size: 1rem !important; line-height: 1.5; font-weight: 600 !important; color: #E5E7EB !important; }
-[id^="pane-attack-"], [id^="pane-integrations-"], [id^="pane-attack-"] > .px-4, [id^="pane-integrations-"] > .px-4 { padding-left: 0 !important; padding-right: 0 !important; }
-[id^="pane-attack-"], [id^="pane-integrations-"] { padding-top: 0 !important; }
-#pane-integrations-api-tokens .mb-3:has(> h2) { display: none; }
+[id^="pane-attack-"], [id^="pane-attack-"] > .px-4 { padding-left: 0 !important; padding-right: 0 !important; }
+[id^="pane-attack-"] { padding-top: 0 !important; }
 
 /* Collapsed menu: captions under the icons */
 #sidebar.collapsed { width: 84px; }
