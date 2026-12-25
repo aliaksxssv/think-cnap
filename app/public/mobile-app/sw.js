@@ -3,9 +3,9 @@
  * Provides offline capabilities and caching
  */
 
-const CACHE_NAME = 'thinkcnap-mobile-v1.3.1';
-const STATIC_CACHE = 'thinkcnap-static-v1.3.1';
-const DYNAMIC_CACHE = 'thinkcnap-dynamic-v1.3.1';
+const CACHE_NAME = 'thinkcnap-mobile-v1.3.2';
+const STATIC_CACHE = 'thinkcnap-static-v1.3.2';
+const DYNAMIC_CACHE = 'thinkcnap-dynamic-v1.3.2';
 
 // Resources to cache immediately (only internal resources)
 const STATIC_ASSETS = [
@@ -59,7 +59,7 @@ self.addEventListener('activate', event => {
         return Promise.all(
           cacheNames.map(cacheName => {
             // Delete ALL old caches to force fresh load
-            if (!cacheName.includes('v1.3.1')) {
+            if (!cacheName.includes('v1.3.2')) {
               console.log('🗑️ Service Worker: Deleting old cache:', cacheName);
               return caches.delete(cacheName);
             }

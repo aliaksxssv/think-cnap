@@ -26,7 +26,7 @@ There are no migrations. On an empty volume the DB container runs `sql/schema.sq
 - **Schema change:** edit `sql/schema.sql`. Databases that already exist do not get it, so describe what to do in `README.md` → Upgrading.
 - **Catalog change:** edit `sql/seed-data/action_items.sql` (explicit `id`, `control_id`) and `scoring_default.sql`, or export all seed files from the SaaS catalog with `../think-cnap-saas/scripts/get-seed-data.sh sql/seed-data`. Existing installs change measures in the admin area.
 
-A control belongs to a layer (`security_controls.layer`), and its code repeats across layers: look it up by (`code`, `layer`). Measure IDs from clients are checked with `knownMeasureIds()`, their scores with `parseScores()`; one invalid value rejects the whole save with 400. Request bodies are limited to 256 KB, reports to 512 KB. Maturity values: 0-3, -1 = not assessed, -2 = not applicable. The Knowledge Base page (MITRE ATT&CK techniques) reads `app/public/js/mitre-attack.json`.
+A control belongs to a layer (`security_controls.layer`), and its code repeats across layers: look it up by (`code`, `layer`). Measure IDs from clients are checked with `knownMeasureIds()`, their scores with `parseScores()`; one invalid value rejects the whole save with 400. Request bodies are limited to 256 KB, reports to 512 KB. Maturity values: 0-3, -1 = not assessed, -2 = not applicable. The Techniques page (MITRE ATT&CK, by layer) reads `app/public/js/mitre-attack.json`.
 
 Schema differences from SaaS: scoring columns are `before_score` / `maturity_score` / `goal_score` (SaaS: `initial_maturity` / `present_maturity` / `desired_maturity`); `users.is_admin` is BOOLEAN; `scoring.is_default` is INTEGER 0/1.
 

@@ -1023,7 +1023,7 @@ class MobileApp {
           },
           tooltip: {
             backgroundColor: '#1F2937',
-            titleColor: '#22D3EE',
+            titleColor: '#5BA8D0',
             bodyColor: '#E5E7EB',
             borderColor: '#374151',
             borderWidth: 1,
@@ -1175,11 +1175,11 @@ class MobileApp {
       labels.push(domain.name);
     });
     
-    // Build datasets (use same field names as desktop)
+    // Build datasets (same field names and colours as desktop)
     const maturityTypes = [
-      { key: 'initial_maturity', label: 'Initial', color: '#EF4444', backgroundColor: 'rgba(239, 68, 68, 0.1)' },
-      { key: 'present_maturity', label: 'Present', color: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.1)' },
-      { key: 'desired_maturity', label: 'Desired', color: '#22D3EE', backgroundColor: 'rgba(34, 211, 238, 0.1)' }
+      { key: 'initial_maturity', label: 'Initial', color: 'rgba(54, 162, 235, 0.8)', backgroundColor: 'rgba(54, 162, 235, 0.2)' },
+      { key: 'present_maturity', label: 'Present', color: 'rgba(255, 99, 132, 0.8)', backgroundColor: 'rgba(255, 99, 132, 0.2)' },
+      { key: 'desired_maturity', label: 'Desired', color: 'rgba(255, 205, 86, 0.8)', backgroundColor: 'rgba(255, 205, 86, 0.2)' }
     ];
     
     maturityTypes.forEach(type => {
@@ -1706,6 +1706,13 @@ class MobileApp {
   }
 
 
+  // A newly opened screen starts from its top
+  scrollToTop() {
+    this.shownMeasureId = null;
+    document.body.scrollTop = 0; // body is the scrolling element
+    ['domains-list', 'controls-list', 'measures-list', 'measure-details'].forEach(id => { const el = document.getElementById(id); if (el) el.scrollTop = 0; });
+  }
+
   showView(viewName) {
     // Update navigation
     const navButtons = document.querySelectorAll('[id^="nav-"]');
@@ -1738,6 +1745,7 @@ class MobileApp {
       this.loadDomains();
     }
     
+    this.scrollToTop();
     console.log('📱 View switching complete');
   }
 
@@ -1811,6 +1819,7 @@ class MobileApp {
     
     // Update the controls header with the selected domain name
     this.updateControlsHeader(domainId);
+    this.scrollToTop();
     
     // Debug container dimensions
     const controlsList = document.getElementById('controls-list');
@@ -2267,9 +2276,6 @@ class MobileApp {
           <div class="flex justify-between items-start mb-1">
             <h3 class="text-base font-semibold text-cyan-300 flex-1">${escapeHtml(measureName)}</h3>
           </div>
-          <div class="text-xs text-gray-400 mb-1">
-            ${measureId}
-          </div>
           <div class="mt-2">${stateBadge(this.scoring?.measures?.[measure.measure_id])}</div>
         </div>
       `;
@@ -2346,7 +2352,7 @@ class MobileApp {
           </div>
           
           <div>
-            <label class="block text-sm font-bold text-gray-300 mb-1">Initial Maturity</label>
+            <label class="block text-sm font-bold mb-1" style="color: rgb(54, 162, 235)">Initial Maturity</label>
             <select class="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white" 
                     onchange="mobileApp.updateMeasure('${measure.measure_id}', 'initial_maturity', this.value)">
               <option value="undefined" ${scoring.initial_maturity === -1 || scoring.initial_maturity === undefined ? 'selected' : ''}>Not assessed</option>
@@ -2359,7 +2365,7 @@ class MobileApp {
           </div>
           
           <div>
-            <label class="block text-sm font-bold text-gray-300 mb-1">Present Maturity</label>
+            <label class="block text-sm font-bold mb-1" style="color: rgb(255, 99, 132)">Present Maturity</label>
             <select class="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white" 
                     onchange="mobileApp.updateMeasure('${measure.measure_id}', 'present_maturity', this.value)">
               <option value="undefined" ${scoring.present_maturity === -1 || scoring.present_maturity === undefined ? 'selected' : ''}>Not assessed</option>
@@ -2372,7 +2378,7 @@ class MobileApp {
           </div>
           
           <div>
-            <label class="block text-sm font-bold text-gray-300 mb-1">Desired Maturity</label>
+            <label class="block text-sm font-bold mb-1" style="color: rgb(255, 205, 86)">Desired Maturity</label>
             <select class="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white" 
                     onchange="mobileApp.updateMeasure('${measure.measure_id}', 'desired_maturity', this.value)">
               <option value="undefined" ${scoring.desired_maturity === -1 || scoring.desired_maturity === undefined ? 'selected' : ''}>Not assessed</option>
@@ -2413,6 +2419,9 @@ class MobileApp {
       const grid = measureDetails.querySelector('.grid');
       if (grid) {
         grid.innerHTML = detailHTMLWithSpacer;
+        // the same measure is drawn again after every change: keep the position then
+        if (this.shownMeasureId !== measureId) this.scrollToTop();
+        this.shownMeasureId = measureId;
       }
     }
   }

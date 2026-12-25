@@ -38,7 +38,7 @@
   
   <!-- Google Sign-In -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="/css/layers.css?v=2">
+  <link rel="stylesheet" href="/css/layers.css?v=7">
   <script src="/js/layers.js?v=1"></script>
   <style>
     #dashboard-view:not(.hidden) { overflow-y: auto !important; display: block !important; }
@@ -48,6 +48,8 @@
     #mobile-layers .layer-box .layer-box { margin-top: 12px; }
     #mobile-layers .layer-text { display: none; }
     #mobile-layers .layer-bar { margin-top: 10px; }
+    .section-bar { padding: 12px 16px; border-bottom: 1px solid #374151; }
+    .section-bar-icon { width: 37px; height: 37px; flex-shrink: 0; display: grid; place-items: center; border-radius: 9px; color: #5BA8D0; background: #1e3a5f; }
     #layer-switch { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px 12px; background: #1f2937; border-bottom: 1px solid #374151; flex-shrink: 0; }
     #layer-switch button { padding: 9px 2px; min-height: 44px; font-size: .8125rem; font-weight: 600; color: #D1D5DB; border-radius: 8px; }
     #layer-switch button.on { background: #1e3a5f; color: #5BA8D0; }
@@ -77,7 +79,7 @@
   </div>
 
   <!-- Auth Modal -->
-  <div id="auth-modal" class="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-40">
+  <div id="auth-modal" class="fixed inset-0 bg-gray-900 flex items-center justify-center z-40">
     <div class="bg-gray-800 rounded-2xl max-w-sm w-full mx-4 p-6 shadow-2xl">
       <div class="text-center mb-6">
         <h2 class="text-xl font-bold text-cyan-300">ThinkCNAP</h2>
@@ -227,16 +229,16 @@
       <div id="domains-view" class="hidden h-full flex flex-col">
         <div id="layer-switch" role="tablist" aria-label="Layer"><button type="button" role="tab" data-open-layer="cloud">Cloud</button><button type="button" role="tab" data-open-layer="cluster">Cluster</button><button type="button" role="tab" data-open-layer="container">Container</button><button type="button" role="tab" data-open-layer="code">Code</button></div>
         <!-- Security Domains Header -->
-        <div id="domains-header" class="hidden bg-gradient-to-r from-cyan-600 to-blue-600 px-6 py-4 shadow-lg">
+        <div id="domains-header" class="hidden section-bar">
           <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0">
-              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="section-bar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
               </svg>
             </div>
             <div>
               <h2 class="text-base font-semibold text-white">Security Domains</h2>
-              <p class="text-xs text-cyan-100">Select a domain to view its security controls</p>
+              <p class="text-xs text-gray-400">Select a domain to view its security controls</p>
             </div>
           </div>
         </div>
@@ -249,19 +251,19 @@
         </div>
         
         <!-- Security Controls Header -->
-        <div id="controls-header" class="hidden bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-4 shadow-lg">
+        <div id="controls-header" class="hidden section-bar">
           <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0">
-              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="section-bar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
               </svg>
             </div>
             <div>
               <h2 class="text-base font-semibold text-white">Security Controls</h2>
-              <div class="text-xs text-blue-100">
-                <span class="text-cyan-300 cursor-pointer hover:text-cyan-200 transition-colors" onclick="mobileApp.showDomainsList()">Security Domains</span> 
+              <div class="text-xs text-gray-400">
+                <span class="text-cyan-400 cursor-pointer hover:text-cyan-300 transition-colors" onclick="mobileApp.showDomainsList()">Security Domains</span> 
                 <span class="mx-1">‹</span> 
-                <span id="controls-domain-name" class="text-gray-400">Domain Name</span>
+                <span id="controls-domain-name" class="text-gray-300">Domain Name</span>
               </div>
             </div>
           </div>
@@ -275,19 +277,19 @@
         </div>
         
         <!-- Measures Header -->
-        <div id="measures-header" class="hidden bg-gradient-to-r from-cyan-600 to-blue-600 px-6 py-4 shadow-lg">
+        <div id="measures-header" class="hidden section-bar">
           <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0">
-              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="section-bar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
               </svg>
             </div>
             <div>
               <h2 class="text-base font-semibold text-white">Security Measures</h2>
-              <div class="text-xs text-cyan-100">
-                <span class="text-cyan-300 cursor-pointer hover:text-cyan-200 transition-colors" onclick="mobileApp.showControlsList(mobileApp.currentDomainId)">Security Controls</span> 
+              <div class="text-xs text-gray-400">
+                <span class="text-cyan-400 cursor-pointer hover:text-cyan-300 transition-colors" onclick="mobileApp.showControlsList(mobileApp.currentDomainId)">Security Controls</span> 
                 <span class="mx-1">‹</span> 
-                <span id="measures-control-name" class="text-gray-400">Control Name</span>
+                <span id="measures-control-name" class="text-gray-300">Control Name</span>
               </div>
             </div>
           </div>
@@ -301,19 +303,19 @@
         </div>
         
         <!-- Measure Details Header -->
-        <div id="measure-details-header" class="hidden bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-4 shadow-lg">
+        <div id="measure-details-header" class="hidden section-bar">
           <div class="flex items-center space-x-3">
-            <div class="flex-shrink-0">
-              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="section-bar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
               </svg>
             </div>
             <div>
               <h2 class="text-base font-semibold text-white">Security Measure</h2>
-              <div class="text-xs text-blue-100">
-                <span class="text-cyan-300 cursor-pointer hover:text-cyan-200 transition-colors" onclick="mobileApp.showMeasuresList(mobileApp.currentControlId)">Security Measures</span> 
+              <div class="text-xs text-gray-400">
+                <span class="text-cyan-400 cursor-pointer hover:text-cyan-300 transition-colors" onclick="mobileApp.showMeasuresList(mobileApp.currentControlId)">Security Measures</span> 
                 <span class="mx-1">‹</span> 
-                <span id="measure-details-name" class="text-gray-400">Measure Name</span>
+                <span id="measure-details-name" class="text-gray-300">Measure Name</span>
               </div>
             </div>
           </div>
@@ -350,7 +352,7 @@
 
   <!-- Scripts -->
   <script src="/auth.js?v=3"></script>
-  <script src="/mobile-app/js/mobile.js?v=1.3.0"></script>
+  <script src="/mobile-app/js/mobile.js?v=1.3.1"></script>
   
   <!-- Service Worker -->
   <!-- Change Password Modal -->
@@ -364,7 +366,7 @@
             Current Password
           </label>
           <input type="password" id="current-password" name="currentPassword" required
-                 class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                 class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
         </div>
         
         <div>
@@ -372,7 +374,7 @@
             New Password
           </label>
           <input type="password" id="new-password" name="newPassword" required minlength="8"
-                 class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                 class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
         </div>
         
         <div>
@@ -380,7 +382,7 @@
             Confirm New Password
           </label>
           <input type="password" id="confirm-password" name="confirmPassword" required minlength="8"
-                 class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                 class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
         </div>
         
         <div id="change-password-error" class="text-red-400 text-sm hidden"></div>
@@ -388,11 +390,11 @@
         
         <div class="flex space-x-3 pt-4">
           <button type="submit" 
-                  class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-medium py-2 px-4 rounded-md transition duration-200">
+                  class="flex-1 whitespace-nowrap text-sm bg-cyan-600 hover:bg-cyan-500 text-white font-medium py-2 px-2 rounded-md transition duration-200">
             Change Password
           </button>
           <button type="button" id="cancel-change-password"
-                  class="flex-1 bg-gray-600 hover:bg-gray-500 text-white font-medium py-2 px-4 rounded-md transition duration-200">
+                  class="flex-1 text-sm bg-gray-600 hover:bg-gray-500 text-white font-medium py-2 px-2 rounded-md transition duration-200">
             Cancel
           </button>
         </div>

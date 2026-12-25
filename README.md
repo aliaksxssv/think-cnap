@@ -5,7 +5,7 @@ ThinkCNAP is a security maturity assessment and attack simulation platform for A
 ## Features
 
 - **Maturity assessment** by the 4C model (Cloud, Cluster, Container, Code) across 7 security domains, with Initial / Present / Desired scoring, impact and effort, and one radar for the overall picture
-- **Attack Simulation**: selected MITRE ATT&CK techniques with example commands, Helm install guide, a `values.yaml` generator, and a Report view for results sent back by the attack simulation job
+- **Attack Simulation**: MITRE ATT&CK techniques by layer with example commands, Helm install guide, a `values.yaml` generator, and a Report view for results sent back by the attack simulation job
 - **Integrations API**: per-user API token for reading and updating maturity data from scripts and agents
 - **Mobile app**: phones and tablets get a mobile-optimized PWA automatically
 - **Anonymous mode**: try the assessment without an account (scores stay in the browser)
@@ -106,11 +106,11 @@ Wait until the app is running, then upgrade to the current version.
 
 ## Attack Simulation Reports
 
-In **Attack Simulation → Settings**, generate a `values.yaml` for the [attack-simulation](https://github.com/aliaksxssv/attack-simulation) chart. It includes your API token (from **Integrations → API Token**) and `REPORT_API_URL`, which points at this instance's `/attack-simulation-report` endpoint. The URL must be reachable from the attack simulation job; when both run in the same cluster you can use the service address, e.g. `http://my-think-cnap.think-cnap.svc/attack-simulation-report`.
+In **Attack Simulation → Deployment → Settings**, generate a `values.yaml` for the [attack-simulation](https://github.com/aliaksxssv/attack-simulation) chart. It includes your API token, shown on the same page, and `REPORT_API_URL`, which points at this instance's `/attack-simulation-report` endpoint. The URL must be reachable from the attack simulation job; when both run in the same cluster you can use the service address, e.g. `http://my-think-cnap.think-cnap.svc/attack-simulation-report`.
 
 ## Integrations API
 
-Authenticate with the API token from **Integrations → API Token**:
+Authenticate with the API token from **Attack Simulation → Deployment → Settings**. You can regenerate it there; the old one then stops working.
 
 ```bash
 # Read maturity data, all layers (-1 = not assessed, -2 = not applicable)
